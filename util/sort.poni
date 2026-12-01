@@ -52,6 +52,16 @@ fun sort(arr: DynArray[int], cmp: fun(int, int) -> bool) {
     merge_sort(arr, 0, arr.length, cmp);
 }
 
+fun verify(arr: DynArray[int]) -> bool {
+    for i in 0..arr.length - 1 {
+        let cur = arr[i];
+        let next = arr[i + 1];
+        if cur > next { return false; }
+    }
+
+    true
+}
+
 fun init() {
     var test: DynArray[int] = [];
     for i in 0..1000000 {
@@ -59,9 +69,5 @@ fun init() {
     }
     sort(test, |x, y| x < y);
 
-    print("---");
-
-    // for i in 0..test.length {
-    //     print(test[i]);
-    // }
+    print("did it work? ", verify(test));
 }
