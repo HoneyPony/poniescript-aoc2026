@@ -1,8 +1,8 @@
 fun init() {
-    let data: StrBuf = read_file("test.txt");
+    let data = read_file("test.txt");
     var idx = 0;
     while idx < data.length {
-        let next: vec2i = read_int(data, idx);
+        let next = read_int(data, idx);
         idx = next.1;
         print("number: ", next.0);
 

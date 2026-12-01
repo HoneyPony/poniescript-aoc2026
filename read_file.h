@@ -52,15 +52,15 @@ read_int(PONI_ABI(ps_strbuf *str, ps_int idx)) {
 }
 
 static inline
-PS_FUN()
+PS_FUN("round")
 ps_int
-roundit(PONI_ABI(ps_float x)) {
+ps_round(PONI_ABI(ps_float x)) {
     return (ps_int)round(x);
 }
 
 static inline
-PS_FUN()
+PS_FUN("sqrt")
 ps_float
-sqrtit(PONI_ABI(ps_float x)) {
+ps_sqrt(PONI_ABI(ps_float x)) {
     return sqrt(x);
 }
