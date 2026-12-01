@@ -1,0 +1,58 @@
+// TODO: Can't have a nested function that's recursive..?
+fun merge_sort(arr: DynArray[int], start: int, end: int, cmp: fun(int, int) -> bool) {
+    print("sort ", start, " -> ", end);
+    if start + 1 >= end {
+        return;
+    }
+
+    let mid = (start + end) / 2;
+    let from = arr.clone_shallow(); // TODO: Don't need to clone whole array...
+    merge_sort(from, start, mid, cmp);
+    merge_sort(from, mid, end, cmp);
+
+    var i = start;
+    var j = mid;
+    var w = start;
+    while i < mid and j < end {
+        let c = cmp(from[i], from[j]);
+        if c {
+            arr[w] = from[i];
+            i += 1;
+        }
+        else {
+            arr[w] = from[j];
+            j += 1;
+        }
+        w += 1;
+    }
+
+    while i < mid {
+        arr[w] = from[i];
+        i += 1;
+        w += 1;
+    }
+
+    while j < end {
+        arr[w] = from[j];
+        j += 1;
+        w += 1;
+    }
+}
+
+fun sort(arr: DynArray[int], cmp: fun(int, int) -> bool) {
+    merge_sort(arr, 0, arr.length, cmp);
+}
+
+fun init() {
+    var test: DynArray[int] = [];
+    for i in 0..150 {
+        test.push(180 - i);
+    }
+    sort(test, |x, y| x < y);
+
+    print("---");
+
+    for i in 0..test.length {
+        print(test[i]);
+    }
+}
