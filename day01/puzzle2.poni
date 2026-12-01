@@ -1,3 +1,68 @@
+fun find_max(arr: DynArray[int], already: DynArray[int]) -> int {
+    var best_idx = 0;
+    var best = arr[0];
+
+    for i in 0..arr.length {
+        var skip = false;
+        for j in 0..already.length {
+            if i == already[j] { skip = true; break; }
+        }
+
+        if skip { continue; }
+
+        if arr[i] != 0 {
+            best = arr[i];
+            best_idx = i;
+            break;
+        }
+    }
+
+    for i in 0..arr.length {
+        var skip = false;
+        for j in 0..already.length {
+            if i == already[j] { skip = true; break; }
+        }
+
+        if skip { continue; }
+
+        if arr[i] > 0 and arr[i] < best {
+            best = arr[i];
+            best_idx = i;
+        }
+    }
+
+    best_idx
+}
+
 fun init() {
-    
+    let data = read_file("input.txt");
+    var idx = 0;
+
+    var count_arr: DynArray[int] = [];
+
+    for i in 0..1000 {
+        count_arr.push(0);
+    }
+
+    while idx < data.length {
+        let next = read_int(data, idx);
+        idx = next.1;
+        // print("number: ", next.0);
+
+        // not sure why this doesn't compile...?
+        // count_arr[next.x] += 1;
+        count_arr[next.0] = count_arr[next.0] + 1;
+
+        idx += 1;
+    }
+
+    var already: DynArray[int] = [];
+    let first = find_max(count_arr, already);
+    already.push(first);
+    let second = find_max(count_arr, already);
+    already.push(second);
+    let third = find_max(count_arr, already);
+    already.push(third);
+
+    print(first, " ", second, " ", third, " ", count_arr[first], " ", count_arr[second], " ", count_arr[third], " ", first * second * third);
 }
