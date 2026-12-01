@@ -1,7 +1,25 @@
 // TODO: Can't have a nested function that's recursive..?
-fun merge_sort(arr: DynArray[int], start: int, end: int, cmp: fun(int, int) -> bool) {
+fun merge_sort(arr: DynArray[int], start: int, end: int, less_than: fun(int, int) -> bool) {
     //print("sort ", start, " -> ", end);
     if start + 1 >= end {
+        return;
+    }
+
+    if end - start <= 32 {
+        // Do an insertion sort for small arrays.
+        let n = end - start;
+        // Algorithm from Wikipedia.
+        for i in 1..n {
+            let key = arr[start + i];
+            var j = i - 1;
+
+            while j >= 0 and less_than(key, arr[start + j]) {
+                arr[start + j + 1] = arr[start + j];
+                j -= 1;
+            }
+            arr[start + j + 1] = key;
+        }
+
         return;
     }
 
@@ -16,14 +34,14 @@ fun merge_sort(arr: DynArray[int], start: int, end: int, cmp: fun(int, int) -> b
     let mid_f = mid - start;
     let end_f = end - start;
 
-    merge_sort(from, start_f, mid_f, cmp);
-    merge_sort(from, mid_f, end_f, cmp);
+    merge_sort(from, start_f, mid_f, less_than);
+    merge_sort(from, mid_f, end_f, less_than);
 
     var i = start_f;
     var j = mid_f;
     var w = start;
     while i < mid_f and j < end_f {
-        let c = cmp(from[i], from[j]);
+        let c = less_than(from[i], from[j]);
         if c {
             arr[w] = from[i];
             i += 1;
@@ -48,8 +66,8 @@ fun merge_sort(arr: DynArray[int], start: int, end: int, cmp: fun(int, int) -> b
     }
 }
 
-fun sort(arr: DynArray[int], cmp: fun(int, int) -> bool) {
-    merge_sort(arr, 0, arr.length, cmp);
+fun sort(arr: DynArray[int], less_than: fun(int, int) -> bool) {
+    merge_sort(arr, 0, arr.length, less_than);
 }
 
 fun verify(arr: DynArray[int]) -> bool {
