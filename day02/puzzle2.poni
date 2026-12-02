@@ -1,3 +1,50 @@
 fun init() {
-    
+    var text = read_file("input.txt");
+    var map = "roygbv";
+    var counts = [0, 0, 0, 0, 0, 0];
+    var pos = 0;
+    var dist: int = 0;
+
+    for i in 0..text.length {
+        if text[i] == '\n' { break; }
+
+        for j in 0..map.length {
+            if map[j] == text[i] { counts[j] = counts[j] + 1; break; }
+        }
+    }   
+
+    fun has_counts() -> bool {
+        for i in 0..counts.length {
+            if counts[i] > 0 { return true; }
+        }
+        false
+    }
+
+    while has_counts() {
+        var best = 0;
+        var best_dist = 0;
+        for i in 0..counts.length {
+            if counts[i] > 0 {
+                var dist = (i + 6 - pos) % 6;
+                if dist == 0 { dist = 6; }
+                if dist > best_dist { best_dist = dist; best = i; }
+            }
+        }
+
+        if best_dist == 6 {
+            //for q in 0..counts[best] { print(best, " -> ", pos); }
+            dist += best_dist * counts[best];
+            counts[best] = 0;
+            // no change in pos
+        }
+        else {
+            
+            dist += best_dist;
+            pos = (pos + best_dist) % 6;
+            counts[best] = counts[best] - 1;
+            //print(best, " -> ", pos);
+        }
+    }
+
+    print(dist);
 }

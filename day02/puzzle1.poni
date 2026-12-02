@@ -1,3 +1,18 @@
 fun init() {
-    
+    var text = read_file("input.txt");
+    var map = "roygbv";
+    var pos = 0;
+    var dist: int = 0;
+
+    for i in 0..text.length {
+        if text[i] == '\n' { break; }
+        pos = (pos + 1) % 6;
+        dist += 1;
+        while map[pos] != text[i] {
+            pos = (pos + 1) % 6;
+            dist += 1;
+        }
+    }   
+
+    print(dist);
 }
