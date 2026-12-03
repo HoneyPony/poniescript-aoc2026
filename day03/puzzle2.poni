@@ -1,3 +1,74 @@
+class Grid {
+    var grid: DynArray[DynArray[bool]] = [];
+
+    fun width() -> int {
+        grid.length
+    }
+    fun height() -> int {
+        grid[0].length
+    }
+
+    fun get(pos: vec2i) -> bool {
+        if pos.x < 0 or pos.x >= grid.length { return false; }
+        var row = grid[pos.x];
+        if pos.y < 0 or pos.y >= row.length { return false; }
+        row[pos.y]
+    }
+}
+
 fun init() {
-    
+    var text = read_file("input.txt");
+
+    var grid = new Grid{};
+
+    var make_cols = true;
+    var x = 0;
+    for i in 0..text.length {
+        if text[i] == '\n' {
+            x = 0;
+            make_cols = false;
+            continue;   
+        }
+
+        if make_cols {
+            grid.grid.push([]);
+        }
+        grid.grid[x].push(text[i] == '#');
+
+        x += 1;
+    }
+
+    let w = grid.width();
+    let h = grid.height();
+
+    var squares = 0;
+
+    for y in 0..h {
+        for x in 0..w {
+            let tl = (x, y);
+            if grid.get(tl) {
+                // Start from each left-hand corner.
+                let rem_x = w - x;
+                let rem_y = h - y;
+                let rem = if rem_x > rem_y { rem_x } else { rem_y };
+                for sw in 1..rem {
+                    //var sw = nx - x;
+                    // Check each combo of x, y diffs.
+                    for yo in 0..sw {
+                        if grid.get((x + sw - yo, y + yo)) {
+                            // Possible square. Check the two lower coordinates to confirm.
+                            
+                            if grid.get((x - yo, y + sw - yo)) and grid.get((x + sw - yo * 2, y + sw)) {
+                                // Found a square!
+                                squares += 1;
+                            }
+                        }
+                    }
+                    
+                }
+            }
+        }
+    }
+
+    print(squares)
 }
