@@ -1,0 +1,37 @@
+fun init() {
+    var text = read_file("input.txt");
+    var map = "roygbv";
+    var counts = [0, 0, 0, 0, 0, 0];
+    var pos = 0;
+    var dist: int = 0;
+
+    for i in 0..text.length {
+        if text[i] == '\n' { break; }
+
+        counts[map.find(text[i])] += 1;
+    }
+
+    while counts.iter().any(|c| c > 0) {
+        let (best, best_dist) = counts
+            .find_best_by_key(
+                |idx, _| { var d = (idx + 6 - pos) % 6; if d == 0 { d = 6; }; d },
+                |cur, best| cur > best)
+            .or_panic();
+
+        if best_dist == 6 {
+            //for q in 0..counts[best] { print(best, " -> ", pos); }
+            dist += best_dist * counts[best];
+            counts[best] = 0;
+            // no change in pos
+        }
+        else {
+            
+            dist += best_dist;
+            pos = (pos + best_dist) % 6;
+            counts[best] = counts[best] - 1;
+            //print(best, " -> ", pos);
+        }
+    }
+
+    print(dist);
+}
