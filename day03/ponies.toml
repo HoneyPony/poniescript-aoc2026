@@ -5,3 +5,11 @@ imports = ["../read_file.h"]
 [projects.puzzle2]
 files = ["puzzle2.poni"]
 imports = ["../read_file.h"]
+
+[projects.puzzle2-flatarray]
+files = ["puzzle2-flatarray.poni"]
+imports = ["../read_file.h"]
+
+[projects.puzzle2-treearray]
+files = ["puzzle2-treearray.poni"]
+imports = ["../read_file.h"]
