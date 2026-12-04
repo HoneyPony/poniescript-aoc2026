@@ -1,3 +1,58 @@
+fun try_solve_code(code: DynArray[int], len: int) -> bool {
+    var solution: DynArray[int] = [];
+    for i in 0..len {
+        solution.push('?');
+    }
+
+    for i in 0..code.length {
+        let needed = code[i];
+        if needed == '?' { continue; }
+        let place = i % len;
+        if solution[place] == needed { continue; }
+        
+        // solution != needed
+        if solution[place] == '?' {
+            solution[place] = needed;
+            continue;
+        }
+
+        //print("contradiction: ", i, " wants ", needed, " have ", solution[place]);
+        // oops.. contradiction
+        return false;
+    }
+
+    return true;
+}
+
+fun solve(code: DynArray[int]) -> int {
+    for i in 1..code.length {
+        //print("try solve ", i);
+        if try_solve_code(code, i) {
+            return i;
+        }
+    }
+
+    return code.length; // must require whole code
+}
+
 fun init() {
-    
+    //print(solve(['r', 'o', 'y']));
+    //print(solve(['o', '?', '?', 'v', '?', '?', '?', 'y', ]));
+
+    var text = read_file("input.txt");
+    //var codes: DynArray[DynArray[int]] = [];
+
+    var next_code: DynArray[int] = [];
+    for i in 0..text.length {
+        //if which > 3 { break; }
+
+        if text[i] == '\n' {
+            continue;
+        }
+
+        next_code.push(text[i]);
+    }
+
+    let total = solve(next_code);
+    print(total);
 }
