@@ -1,9 +1,97 @@
+var digits: DynArray[int] = [];
+
+fun get_digits() -> int {
+    var num = 0;
+    for i in 0..digits.length {
+        num *= 10;
+        num += digits[digits.length - i - 1];
+    }
+    num
+}
+
+fun oct(x: int) -> int {
+    digits.clear();
+
+    //var oct = 0;
+    while x > 0 {
+        //oct *= 10; // "octal" in terms of string
+        digits.push(x % 8);
+        x /= 8;
+    }
+    get_digits()
+    // reverse the number...
+    // var oct2 = 0;
+    // while oct > 0 {
+    //     oct2 *= 10;
+    //     oct2 += oct % 10;
+    //     oct /= 10;
+    // }
+    // oct2
+}
+
+fun replace(x: int, num1: int, num2: int) -> int {
+    // special case for 0
+    if x == num1 {
+        return num2;
+    }
+    digits.clear();
+
+    //var replaced = 0;
+    while x > 0 {
+        //replaced *= 10;
+        var digit = x % 10;
+        x /= 10;
+        if digit == num1 {
+            digit = num2;
+        }
+        digits.push(digit);
+        //replaced += digit;
+        //print("replaced = ", replaced);
+    }
+    get_digits()
+
+    // it's backwards so reverse it
+    // var rev = 0;
+    // while replaced > 0 {
+    //     rev *= 10;
+    //     rev += replaced % 10;
+    //     replaced /= 10;
+    // }
+
+    // rev
+}
+
 fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
-    print("button: ", what, " ", num1, " ", num2);
-    fun(x: int) -> int { 1 }
+    //print("button: ", what, " ", num1, " ", num2);
+    
+    if what == 'N' {
+        |x: int| {
+            x * 10 + num1
+        }
+    }
+    else if what == '*' {
+        |x| x * num1
+    }
+    else if what == '/' {
+        |x| x / num1
+    }
+    else if what == '>' {
+        |x| {
+            replace(x, num1, num2)
+        }
+    }
+    else if what == 'o' {
+        oct
+    }
+    else { // what == 'b'
+        |x: int| {
+            x / 10
+        }
+    }
 }
 
 fun init() {
+    
     var text = read_file("input.txt");
 
     var what = 'N';
@@ -42,4 +130,40 @@ fun init() {
             num1 = (num1 * 10) + text[i] - '0';
         }
     }
+
+    // print(buttons[2](buttons[0](0)));
+    // return;
+
+    var all_vals: DynArray[bool] = [];
+    fun insert(val: int) {
+        while val >= all_vals.length {
+            all_vals.push(false);
+        }
+        all_vals[val] = true;
+    }
+    insert(0);
+    for i in 0..buttons.length {
+        let val1 = buttons[i](0);
+        insert(val1);
+        print(i, " => ", val1);
+        for j in 0..buttons.length {
+            let val2 = buttons[j](val1);
+            insert(val2);
+            print(i, " ", j, " => ", val2);
+
+            for k in 0..buttons.length {
+                let val3 = buttons[k](val2);
+                insert(val3);
+                
+
+                print(i, " ", j, " ", k, " => ", val3);
+            }
+        }
+    }
+
+    var sum = 0;
+    for i in 0..all_vals.length {
+        if all_vals[i] { sum += i; }
+    }
+    print("final = ", sum);
 }
