@@ -1,3 +1,45 @@
+fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
+    print("button: ", what, " ", num1, " ", num2);
+    fun(x: int) -> int { 1 }
+}
+
 fun init() {
-    
+    var text = read_file("input.txt");
+
+    var what = 'N';
+    var num1 = 0;
+    var num2 = 0;
+
+    var on_num2 = false;
+
+    var buttons: DynArray[fun(int) -> int] = [];
+    var skip_extra: int = 0;
+
+    for i in 0..text.length {
+        if skip_extra > 0 { skip_extra -= 1; continue; }
+        if text[i] == '[' { continue; }
+        if text[i] == ' ' { continue; }
+
+        if text[i] == '*' { what = '*'; continue; }
+        if text[i] == '/' { what = '/'; continue; }
+        if text[i] == '-' { what = '>'; skip_extra = 1; on_num2 = true; continue; }
+        if text[i] == 'o' { what = 'o'; skip_extra = 2; continue; }
+        if text[i] == 'b' { what = 'b'; skip_extra = 3; continue; }
+
+        if text[i] == ']' {
+            buttons.push(make_button(what, num1, num2));
+            what = 'N';
+            num1 = 0;
+            num2 = 0;
+            on_num2 = false;
+            continue;
+        }
+        // Parsing number...
+        if on_num2 {
+            num2 = (num2 * 10) + text[i] - '0';
+        }
+        else {
+            num1 = (num1 * 10) + text[i] - '0';
+        }
+    }
 }
