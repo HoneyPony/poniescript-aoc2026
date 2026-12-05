@@ -34,7 +34,7 @@ fun get_digits() -> int {
     num
 }
 
-fun oct(x: int) -> int {
+fun decimal_coded_octal(x: int) -> int {
     digits.clear();
 
     while x > 0 {
@@ -68,7 +68,7 @@ fun replace(x: int, num1: int, num2: int) -> int {
 /// that performs the associated computation.
 fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
     if what == 'N' {
-        |x: int| x * 10 + num1
+        |x| x * 10 + num1
     }
     else if what == '*' {
         |x| x * num1
@@ -80,10 +80,10 @@ fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
         |x| replace(x, num1, num2)
     }
     else if what == 'o' {
-        oct
+        decimal_coded_octal
     }
     else { // what == 'b'
-        |x: int| x / 10
+        |x| x / 10
     }
 }
 
