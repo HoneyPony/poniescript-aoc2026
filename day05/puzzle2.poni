@@ -1,170 +1,22 @@
-var digits: DynArray[int] = [];
+fun dfs(root: int) {
+    if root >= 10000 { return; }
+    if root < all_vals.length and all_vals[root] {
+        // we already found this value or are in the process of doing it,
+        // don't bother.
+        return;
+    }
 
-fun get_digits() -> int {
-    var num = 0;
-    for i in 0..digits.length {
-        num *= 10;
-        num += digits[digits.length - i - 1];
-    }
-    num
-}
+    insert(root);
 
-fun oct(x: int) -> int {
-    digits.clear();
-
-    //var oct = 0;
-    while x > 0 {
-        //oct *= 10; // "octal" in terms of string
-        digits.push(x % 8);
-        x /= 8;
-    }
-    get_digits()
-    // reverse the number...
-    // var oct2 = 0;
-    // while oct > 0 {
-    //     oct2 *= 10;
-    //     oct2 += oct % 10;
-    //     oct /= 10;
-    // }
-    // oct2
-}
-
-fun replace(x: int, num1: int, num2: int) -> int {
-    // special case for 0
-    if x == num1 {
-        return num2;
-    }
-    digits.clear();
-
-    //var replaced = 0;
-    while x > 0 {
-        //replaced *= 10;
-        var digit = x % 10;
-        x /= 10;
-        if digit == num1 {
-            digit = num2;
-        }
-        digits.push(digit);
-        //replaced += digit;
-        //print("replaced = ", replaced);
-    }
-    get_digits()
-
-    // it's backwards so reverse it
-    // var rev = 0;
-    // while replaced > 0 {
-    //     rev *= 10;
-    //     rev += replaced % 10;
-    //     replaced /= 10;
-    // }
-
-    // rev
-}
-
-fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
-    //print("button: ", what, " ", num1, " ", num2);
-    
-    if what == 'N' {
-        |x: int| {
-            x * 10 + num1
-        }
-    }
-    else if what == '*' {
-        |x| x * num1
-    }
-    else if what == '/' {
-        |x| x / num1
-    }
-    else if what == '>' {
-        |x| {
-            replace(x, num1, num2)
-        }
-    }
-    else if what == 'o' {
-        oct
-    }
-    else { // what == 'b'
-        |x: int| {
-            x / 10
-        }
+    for i in 0..buttons.length {
+        dfs(buttons[i](root));
     }
 }
 
 fun init() {
-    
-    var text = read_file("test.txt");
-
-    var what = 'N';
-    var num1 = 0;
-    var num2 = 0;
-
-    var on_num2 = false;
-
-    var buttons: DynArray[fun(int) -> int] = [];
-    var skip_extra: int = 0;
-
-    for i in 0..text.length {
-        if skip_extra > 0 { skip_extra -= 1; continue; }
-        if text[i] == '[' { continue; }
-        if text[i] == ' ' { continue; }
-
-        if text[i] == '*' { what = '*'; continue; }
-        if text[i] == '/' { what = '/'; continue; }
-        if text[i] == '-' { what = '>'; skip_extra = 1; on_num2 = true; continue; }
-        if text[i] == 'o' { what = 'o'; skip_extra = 2; continue; }
-        if text[i] == 'b' { what = 'b'; skip_extra = 3; continue; }
-
-        if text[i] == ']' {
-            buttons.push(make_button(what, num1, num2));
-            what = 'N';
-            num1 = 0;
-            num2 = 0;
-            on_num2 = false;
-            continue;
-        }
-        // Parsing number...
-        if on_num2 {
-            num2 = (num2 * 10) + text[i] - '0';
-        }
-        else {
-            num1 = (num1 * 10) + text[i] - '0';
-        }
-    }
-
-    // print(buttons[2](buttons[0](0)));
-    // return;
-
-    var all_vals: DynArray[bool] = [];
-    fun insert(val: int) {
-        while val >= all_vals.length {
-            all_vals.push(false);
-        }
-        all_vals[val] = true;
-    }
-
-    var _dfs = fun(x:int) {}; // TODO: Implement proper recusion for inner functions
-
-    fun dfs(root: int) {
-        if root >= 10000 { return; }
-        if root < all_vals.length and all_vals[root] {
-            // we already found this value or are in the process of doing it,
-            // don't bother.
-            return;
-        }
-
-        insert(root);
-
-        for i in 0..buttons.length {
-            _dfs(buttons[i](root));
-        }
-    }
-    _dfs = dfs;
+    parse();
     
     dfs(0);
-
-    var sum = 0;
-    for i in 0..all_vals.length {
-        if all_vals[i] { sum += i; }
-    }
-    print("final = ", sum);
+    
+    print("final = ", final_sum());
 }

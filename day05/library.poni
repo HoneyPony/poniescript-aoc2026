@@ -1,0 +1,129 @@
+/// Buttons array parsed from the file.
+var buttons: DynArray[fun(int) -> int] = [];
+
+/// Helper array for get_digits() building functions.
+/// They aren't reentrant, but it is a slight optimization.
+var digits: DynArray[int] = [];
+
+/// All values, computed by final search at end.
+var all_vals: DynArray[bool] = [];
+
+/// Insert a value into the all_vals array.
+fun insert(val: int) {
+    while val >= all_vals.length {
+        all_vals.push(false);
+    }
+    all_vals[val] = true;
+}
+
+/// Gets the final sum of values that we found.
+fun final_sum() -> int {
+    var sum = 0;
+    for i in 0..all_vals.length {
+        if all_vals[i] { sum += i; }
+    }
+    sum
+}
+
+fun get_digits() -> int {
+    var num = 0;
+    for i in 0..digits.length {
+        num *= 10;
+        num += digits[digits.length - i - 1];
+    }
+    num
+}
+
+fun oct(x: int) -> int {
+    digits.clear();
+
+    while x > 0 {
+        digits.push(x % 8);
+        x /= 8;
+    }
+
+    get_digits()
+}
+
+fun replace(x: int, num1: int, num2: int) -> int {
+    if x == num1 {
+        return num2;
+    }
+
+    digits.clear();
+
+    while x > 0 {
+        var digit = x % 10;
+        x /= 10;
+        if digit == num1 {
+            digit = num2;
+        }
+        digits.push(digit);
+    }
+
+    get_digits()
+}
+
+/// Converts a parsed value from the input into a closure
+/// that performs the associated computation.
+fun make_button(what: int, num1: int, num2: int) -> fun(int) -> int {
+    if what == 'N' {
+        |x: int| x * 10 + num1
+    }
+    else if what == '*' {
+        |x| x * num1
+    }
+    else if what == '/' {
+        |x| x / num1
+    }
+    else if what == '>' {
+        |x| replace(x, num1, num2)
+    }
+    else if what == 'o' {
+        oct
+    }
+    else { // what == 'b'
+        |x: int| x / 10
+    }
+}
+
+/// Main parser method.
+fun parse() {
+    var text = read_file("input.txt");
+
+    var what = 'N';
+    var num1 = 0;
+    var num2 = 0;
+
+    var on_num2 = false;
+
+    var skip_extra: int = 0;
+
+    for i in 0..text.length {
+        if skip_extra > 0 { skip_extra -= 1; continue; }
+        if text[i] == '[' { continue; }
+        if text[i] == ' ' { continue; }
+
+        if text[i] == '*' { what = '*'; continue; }
+        if text[i] == '/' { what = '/'; continue; }
+        if text[i] == '-' { what = '>'; skip_extra = 1; on_num2 = true; continue; }
+        if text[i] == 'o' { what = 'o'; skip_extra = 2; continue; }
+        if text[i] == 'b' { what = 'b'; skip_extra = 3; continue; }
+
+        if text[i] == ']' {
+            buttons.push(make_button(what, num1, num2));
+            what = 'N';
+            num1 = 0;
+            num2 = 0;
+            on_num2 = false;
+            continue;
+        }
+        // Parsing number...
+        if on_num2 {
+            num2 = (num2 * 10) + text[i] - '0';
+        }
+        else {
+            num1 = (num1 * 10) + text[i] - '0';
+        }
+    }
+}
