@@ -1,7 +1,7 @@
 [projects.puzzle1]
-files = ["puzzle1.poni"]
+files = ["puzzle1.poni", "library.poni"]
 imports = ["../read_file.h"]
 
 [projects.puzzle2]
-files = ["puzzle2.poni"]
+files = ["puzzle2.poni", "library.poni"]
 imports = ["../read_file.h"]
