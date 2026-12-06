@@ -119,13 +119,26 @@ class Node {
     }
 
     fun corner(corner_node: Node, dir1: int, node1: Node, dir2: int, node2: Node) {
+        assert_((dir1 % 2) != (dir2 % 2));
         node1.choose_node(corner_node, dir1);
         node2.choose_node(corner_node, dir2);
+    }
+
+    fun known() -> int {
+        var count = 0;
+        for i in 0..directional.length {
+            if directional[i].is_some() {
+                count += 1;
+            }
+        }
+        return count;
     }
 
     fun expand() {
         if expanded { return; }
         expanded = true;
+
+        print("expanding ", id, " known count: ", known());
 
         var dir1: int = 0;
         var node1: Node? = nil;
@@ -151,16 +164,16 @@ class Node {
         }
 
         // Invariant: expand() can only be called on nodes with at least 1 filled in dir.
-        let node1 = node1 else return;
-        let node2 = node2 else return;
+        let node1 = node1.or_panic();
+        //let node2 = node2 else return; //.or_panic();
 
         var new1: Node? = nil;
         var new2: Node? = nil;
-        var dnew1 = 0;
-        var dnew2 = 0;
+        var dnew1 = 99;
+        var dnew2 = 99;
 
         for i in 0..conns.length {
-            if conns[i] == node1 or conns[i] == node2 { continue; }
+            if conns[i] == node1 or (node2.is_some() and conns[i] == node2) { continue; }
 
             let mid = reachable_in_two(conns[i], node1, self);
             if mid.is_some() {
@@ -172,20 +185,26 @@ class Node {
                 dnew1 = cdir;
                 // TODO: do we add more than corners to the queue? Only corners guaranteed
                 enqueue(mid);
+                //enqueue(conns[i]);
             }
-            else {
+            else if node2.is_some() {
+                let node2 = node2.or_panic();
                 let mid = reachable_in_two(conns[i], node2, self);
                 // Found opposite of node1.
                 if mid.is_some() {
                     let cdir = opposite(dir1);
                     choose_node(conns[i], cdir);
-                    corner(mid.or_panic(), dir1, node1, cdir, conns[i]);
+                    corner(mid.or_panic(), dir2, node2, cdir, conns[i]);
                     new2 = mid;
                     dnew2 = cdir;
                     enqueue(mid);
+                    //enqueue(conns[i]);
                 }
             }
         }
+
+        //enqueue(node1);
+        //enqueue(node2);
 
         enqueue(connect_other_corner(dnew1, new1, dnew2, new2));
         enqueue(connect_other_corner(dir1, node1, dir2, node2));
