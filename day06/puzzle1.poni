@@ -120,8 +120,8 @@ class Node {
 
     fun corner(corner_node: Node, dir1: int, node1: Node, dir2: int, node2: Node) {
         assert_((dir1 % 2) != (dir2 % 2));
-        node1.choose_node(corner_node, dir1);
-        node2.choose_node(corner_node, dir2);
+        node1.choose_node(corner_node, dir2);
+        node2.choose_node(corner_node, dir1);
     }
 
     fun known() -> int {
@@ -138,7 +138,7 @@ class Node {
         if expanded { return; }
         expanded = true;
 
-        print("expanding ", id, " known count: ", known());
+        // print("expanding ", id, " known count: ", known());
 
         var dir1: int = 0;
         var node1: Node? = nil;
@@ -319,6 +319,15 @@ fun init() {
         let back = queue.pop_or_panic();
         back.expand();
     }
+
+    var node: Node? = nodes[1].or_panic();
+    loop {
+        let node_ = node else break;;
+        print(node_.id);
+        node = node_.directional[RIGHT];
+    }
+
+    //return;
 
     //nodes[1140].or_panic().dump_conns();
 
