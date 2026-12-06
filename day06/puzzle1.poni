@@ -334,22 +334,28 @@ fun init() {
     let top_left = find_top_left().or_panic();
     print(top_left.id);
 
-    var rows: Node? = top_left;
-    loop {
-        let row = rows else break;;
-        var cols: Node? = row;
-        var row_len: int = 0;
-        loop {
-            let col = cols else break;;
-            row_len += 1;
+    var width = compute_width(top_left);
+    var height = compute_height(top_left);
+    var mid_x = offset(top_left, RIGHT, width / 2).or_panic();
+    var mid = offset(mid_x, DOWN, height / 2).or_panic();
+    print("size: ", (width, height), " mid: ", mid.id);
 
-            cols = col.directional[RIGHT];
-        }
-        print("  ", row_len);
-        rows = row.directional[DOWN];
-    }
+    // var rows: Node? = top_left;
+    // loop {
+    //     let row = rows else break;;
+    //     var cols: Node? = row;
+    //     var row_len: int = 0;
+    //     loop {
+    //         let col = cols else break;;
+    //         row_len += 1;
 
-    {}
+    //         cols = col.directional[RIGHT];
+    //     }
+    //     print("  ", row_len);
+    //     rows = row.directional[DOWN];
+    // }
+
+    // {}
 }
 
 fun find_top_left() -> Node? {
@@ -361,6 +367,40 @@ fun find_top_left() -> Node? {
             }
         }
     }
+    nil
+}
+
+fun compute_width(from: Node) -> int {
+    var width: int = 1;
+    var node = from.directional[RIGHT];
+    loop {
+        let n = node else break;;
+        width += 1;
+        node = n.directional[RIGHT];
+    }
+    width
+}
+
+fun compute_height(from: Node) -> int {
+    var width: int = 1;
+    var node = from.directional[DOWN];
+    loop {
+        let n = node else break;;
+        width += 1;
+        node = n.directional[DOWN];
+    }
+    width
+}
+
+fun offset(node: Node, dir: int, count: int) -> Node? {
+    var node: Node? = node;
+    loop {
+        if count == 0 { return node; }
+        let n = node else return nil;;
+        node = n.directional[dir];
+        count -= 1;
+    }
+
     nil
 }
 
