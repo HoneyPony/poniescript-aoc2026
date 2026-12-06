@@ -375,13 +375,18 @@ fun init() {
     var b2 = n3 - n1;
 
     var target_pos = nodes[2026].or_panic().pos;
+    print("target = ", target_pos);
     var in_basis = compute_coords(target_pos - n1, b1, b2);
+
+    print(in_basis);
 
     var b1_o = n2_o - n1_o;
     var b2_o = n3_o - n1_o;
 
     var output = (b1_o * in_basis.x + b2_o * in_basis.y) + n1_o;
     print("answer = ", output);
+    var test = (b1 * in_basis.x + b2 * in_basis.y) + n1;
+    print("test = ", test);
     // {}
 }
 
@@ -392,8 +397,8 @@ fun compute_coords(g: vec2, b0: vec2, b1: vec2) -> vec2 {
     var v1 = b0.y;
     var v2 = b1.y;
 
-    var b = (v2 - (u2*v1) / u1) / (g.y - (g.x * v1) / u1);
-    var a = (g.x - b * u2) / u1;
+    var b = (g.y - ((g.x * v1) / u1)) / (v2 - ((u2*v1) / u1));
+    var a = (g.x - (b * u2)) / u1;
 
     (a, b)
 }
