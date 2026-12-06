@@ -5,14 +5,31 @@ fun assert_(cond: bool) {
     }
 }
 
+let LEFT = 0;
+let UP = 1;
+let RIGHT = 2;
+let DOWN = 3;
+
+fun opposite(dir: int) -> int {
+    (dir + 2) % 4
+}
+
+fun ortho(dir: int) -> int {
+    (dir + 1) % 4
+}
+
+var queue: DynArray[Node] = [];
+
 class Node {
     var id: int;
     var conns: DynArray[Node] = [];
+    var expanded: bool = false;
 
-    var left: Node? = nil;
-    var right: Node? = nil;
-    var up: Node? = nil;
-    var down: Node? = nil;
+    // var left: Node? = nil;
+    // var right: Node? = nil;
+    // var up: Node? = nil;
+    // var down: Node? = nil;
+    var directional: Array[Node?] = [nil, nil, nil, nil];
 
     fun connect(other: Node) {
         for i in 0..conns.length {
@@ -31,24 +48,29 @@ class Node {
         print(s);
     }
 
-    fun choose_right_node(node: Node) {
-        right = node;
-        node.left = self;
-    }
+    // fun choose_right_node(node: Node) {
+    //     right = node;
+    //     node.left = self;
+    // }
 
-    fun choose_left_node(node: Node) {
-        left = node;
-        node.right = self;
-    }
+    // fun choose_left_node(node: Node) {
+    //     left = node;
+    //     node.right = self;
+    // }
 
-    fun choose_up_node(node: Node) {
-        up = node;
-        node.down = self;
-    }
+    // fun choose_up_node(node: Node) {
+    //     up = node;
+    //     node.down = self;
+    // }
 
-    fun choose_down_node(node: Node) {
-        down = node;
-        node.up = self;
+    // fun choose_down_node(node: Node) {
+    //     down = node;
+    //     node.up = self;
+    // }
+
+    fun choose_node(node: Node, dir: int) {
+        directional[dir] = node;
+        node.directional[opposite(dir)] = self;
     }
 
     fun seed() {
@@ -56,7 +78,9 @@ class Node {
 
         // Choose an arbitrary connection as our right connection.
         let r = conns[0];
-        choose_right_node(r);
+        choose_node(r, RIGHT);
+
+        queue.push(r);
 
         // Find paths to each remaining conn from our chosen right node.
         let reach1 = reachable_in_two(r, conns[1], self);
@@ -67,14 +91,122 @@ class Node {
         var up = false;
         for i in 0..reaches.length {
             if reaches[i].is_some() {
-                let n = reaches[i].or_panic();
-                if up { choose_up_node(n); }
-                else { choose_down_node(n); up = true; }
+                let mid = reaches[i].or_panic();
+                if up { 
+                    choose_node(conns[i + 1], UP);
+                    corner(mid, UP, conns[i + 1], RIGHT, r);
+
+                    queue.push(mid);
+                    queue.push(conns[i + 1]);
+                }
+                else {
+                    choose_node(conns[i + 1], DOWN);
+                    corner(mid, DOWN, conns[i + 1], RIGHT, r);
+
+                    queue.push(mid);
+                    queue.push(conns[i + 1]);
+
+                    up = true;
+                }
             }
-            else {
-                choose_left_node(conns[i + 1]);
+            // Skip out on left for now, let rest of algorithm deal with it.
+            // else {
+            //     choose_node(conns[i + 1], LEFT);
+            // }
+        }
+
+        queue.push(self); // Need to revisit to get rest of info
+    }
+
+    fun corner(corner_node: Node, dir1: int, node1: Node, dir2: int, node2: Node) {
+        node1.choose_node(corner_node, dir1);
+        node2.choose_node(corner_node, dir2);
+    }
+
+    fun expand() {
+        if expanded { return; }
+        expanded = true;
+
+        var dir1: int = 0;
+        var node1: Node? = nil;
+
+        var dir2: int = 0;
+        var node2: Node? = nil;
+
+        var flag = false;
+
+        for i in 0..directional.length {
+            if directional[i].is_some() {
+                if flag and ((i % 2) != (dir1 % 2)) {
+                    dir2 = i;
+                    node2 = directional[i];
+                    break;
+                }
+                else {
+                    dir1 = i;
+                    node1 = directional[i];
+                    flag = true;
+                }
             }
         }
+
+        // Invariant: expand() can only be called on nodes with at least 1 filled in dir.
+        let node1 = node1 else return;
+        let node2 = node2 else return;
+
+        var new1: Node? = nil;
+        var new2: Node? = nil;
+        var dnew1 = 0;
+        var dnew2 = 0;
+
+        for i in 0..conns.length {
+            if conns[i] == node1 or conns[i] == node2 { continue; }
+
+            let mid = reachable_in_two(conns[i], node1, self);
+            if mid.is_some() {
+                // Found opposite of node2.
+                let cdir = opposite(dir2);
+                choose_node(conns[i], cdir);
+                corner(mid.or_panic(), dir1, node1, cdir, conns[i]);
+                new1 = mid;
+                dnew1 = cdir;
+                // TODO: do we add more than corners to the queue? Only corners guaranteed
+                enqueue(mid);
+            }
+            else {
+                let mid = reachable_in_two(conns[i], node2, self);
+                // Found opposite of node1.
+                if mid.is_some() {
+                    let cdir = opposite(dir1);
+                    choose_node(conns[i], cdir);
+                    corner(mid.or_panic(), dir1, node1, cdir, conns[i]);
+                    new2 = mid;
+                    dnew2 = cdir;
+                    enqueue(mid);
+                }
+            }
+        }
+
+        enqueue(connect_other_corner(dnew1, new1, dnew2, new2));
+        enqueue(connect_other_corner(dir1, node1, dir2, node2));
+    }
+
+    fun connect_other_corner(dir_a: int, a: Node?, dir_b: int, b: Node?) -> Node? {
+        let a = a else return nil;; // TODO: Remove need for extra semicolons
+        let b = b else return nil;;
+        var corn = reachable_in_two(a, b, self);
+        if corn.is_some() {
+            corner(corn.or_panic(), dir_a, a, dir_b, b);
+        }
+
+        corn
+    }
+}
+
+fun enqueue(node: Node?) {
+    let node = node else return;
+    if not node.expanded {
+        queue.push(node);
     }
 }
 
@@ -161,5 +293,53 @@ fun init() {
     }
     print(total_conns, " ", total_with_4, " ", total_with_2, " ", total_with_misc);
 
-    nodes[1140].or_panic().dump_conns();
+    let initial = find_a_node_with_4_conns().or_panic();
+    initial.seed();
+
+    while queue.length > 0 {
+        let back = queue.pop_or_panic();
+        back.expand();
+    }
+
+    //nodes[1140].or_panic().dump_conns();
+
+    let top_left = find_top_left().or_panic();
+    print(top_left.id);
+
+    var rows: Node? = top_left;
+    loop {
+        let row = rows else break;;
+        var cols: Node? = row;
+        var row_len: int = 0;
+        loop {
+            let col = cols else break;;
+            row_len += 1;
+
+            cols = col.directional[RIGHT];
+        }
+        print("  ", row_len);
+        rows = row.directional[DOWN];
+    }
+
+    {}
+}
+
+fun find_top_left() -> Node? {
+    for i in 0..nodes.length {
+        let node = nodes[i] else continue;
+        if node.conns.length == 2 {
+            if node.directional[UP] == nil and node.directional[LEFT] == nil and node.directional[DOWN].is_some() and node.directional[RIGHT].is_some() {
+                return node;
+            }
+        }
+    }
+    nil
+}
+
+fun find_a_node_with_4_conns() -> Node? {
+    for i in 0..nodes.length {
+        let node = nodes[i] else continue;
+        if node.conns.length == 4 { return node; }
+    }
+    nil
 }
