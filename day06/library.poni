@@ -109,7 +109,6 @@ class Node {
 
     fun expand() {
         if expanded { return; }
-        expanded = true;
 
         var dir1: int = 0;
         var node1: Node? = nil;
@@ -136,6 +135,9 @@ class Node {
 
         // Invariant: expand() can only be called on nodes with at least 1 filled in dir.
         let node1 = node1.or_panic();
+        let node2 = node2 else return; // Need node2 to orient; can't do anything.
+
+        expanded = true;
 
         var new1: Node? = nil;
         var new2: Node? = nil;
@@ -143,7 +145,7 @@ class Node {
         var dnew2 = 99;
 
         for i in 0..conns.length {
-            if conns[i] == node1 or (node2.is_some() and conns[i] == node2) { continue; }
+            if conns[i] == node1 or conns[i] == node2 { continue; }
 
             let mid = reachable_in_two(conns[i], node1, self);
             if mid.is_some() {
@@ -158,8 +160,7 @@ class Node {
                 enqueue(mid);
                 enqueue(conns[i]);
             }
-            else if node2.is_some() {
-                let node2 = node2.or_panic();
+            else {
                 let mid = reachable_in_two(conns[i], node2, self);
                 // Found opposite of node1.
                 if mid.is_some() {
