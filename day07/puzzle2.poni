@@ -1,14 +1,6 @@
 let OP_AT = 0;
 let OP_FROM = 1;
 let OP_BETWEEN = 2;
-let OP_UNKNOWN = 3;
-let OP_STRETCH = 4;
-
-var converted: DynArray[Node] = [];
-var convert_round: int = 1;
-var verbose = false;
-
-var id_to_watch = compute_to_id("FRJKTS");
 
 fun compute_to_id(s: StrBuf) -> int {
     var id: int = 0;
@@ -17,13 +9,6 @@ fun compute_to_id(s: StrBuf) -> int {
         id += s[i] - 'A';
     }
     id
-}
-
-fun next_round(node: Node) {
-    if node.cur_round != convert_round {
-        node.cur_round = convert_round;
-        converted.push(node);
-    }
 }
 
 class Row {
@@ -73,34 +58,8 @@ class Row {
     }
 }
 
-class Assign {
-    var col: int = 0;
-    var val: int = 0;
-}
-
-class Pivot {
-    var val: float = 0;
-    var col: int = 0;
-    var row: int = 0;
-}
-
 class Matrix {
-    var rows: DynArray[Row] = [];
-
-    var best: float = 100000000;
-    var got_solution: bool = false;
-
-    var test_counts: DynArray[int] = [];
-    var best_counts: DynArray[int] = [];
-
-    fun swap(idx1: int, idx2: int) {
-        var tmp = rows[idx1];
-        rows[idx1] = rows[idx2];
-        rows[idx2] = tmp;
-    }
-
-
-    fun find_sol(idx: int) -> float {
+    fun find_sol(idx: int) -> float { // 2026 day 7 specific
         for i in 0..rows.length {
             let c = rows[i].elems[idx];
             var dif = c - 1.0;
@@ -109,6 +68,16 @@ class Matrix {
         }
         print("couldn't find solution :(");
         return 0;
+    }
+
+    // --- generic code ---
+
+    var rows: DynArray[Row] = [];
+
+    fun swap(idx1: int, idx2: int) {
+        var tmp = rows[idx1];
+        rows[idx1] = rows[idx2];
+        rows[idx2] = tmp;
     }
 
     fun rref() {
@@ -155,9 +124,6 @@ class Matrix {
                 next_row = next_row + 1;
             }
             next_col = next_col + 1;
-
-            
-            
         }
     }
 
@@ -181,7 +147,7 @@ class Matrix {
 }
 
 class Op {
-    var op: int = OP_UNKNOWN;
+    var op: int;
     var pos: vec2i = (0, 0);
 
     var offset: vec2i = (0, 0); // OP_FROM
@@ -239,138 +205,12 @@ class Op {
 
         (x, y)
     }
-
-    fun compute(color: int) -> (bool, vec2i) {
-        if op == OP_FROM {
-            if verbose { print("OP_FROM"); }
-            let node1 = node1.or_panic();
-            let c = node1.compute(color);
-            if not c.0 { return (false, (0, 0)); }
-            pos = c.1 + offset;
-            //op = OP_AT; // cache
-        }
-        else if op == OP_BETWEEN {
-            if verbose { print("OP_BETWEEN"); }
-
-            let a = node1.or_panic().compute(color);
-            let b = node2.or_panic().compute(color);
-            if not a.0 or not b.0 { return (false, (0, 0)); }
-            pos = (a.1 + b.1) / 2;
-            //op = OP_AT; //cache
-        }
-        else if op == OP_STRETCH {
-            if verbose { print("OP_STRETCH"); }
-
-            let a = node1.or_panic().compute(color);
-            if not a.0 { return (false, (0, 0)); }
-
-            let delta = pos - a.1;
-            pos = a.1 + delta * 2;
-            //op = OP_AT;
-        }
-        else {
-            if verbose { print("OP_AT"); }
-        }
-
-        return (true, pos);
-    }
-
-    fun kick(resolved: vec2i) {
-        if op == OP_FROM {
-            let node1 = node1.or_panic();
-            node1.ops.push(new Op {
-                op: OP_AT,
-                pos: resolved - offset
-            });
-            next_round(node1);
-        }
-        if op == OP_BETWEEN {
-            let node1 = node1.or_panic();
-            let node2 = node2.or_panic();
-            node1.ops.push(new Op {
-                op: OP_STRETCH,
-                pos: resolved,
-                node1: node2,
-            });
-
-            node2.ops.push(new Op {
-                op: OP_STRETCH,
-                pos: resolved,
-                node1: node1,
-            });
-
-            next_round(node1);
-            next_round(node2);
-        }
-    }
 }
 
 class Node {
     let id: int;
     var idx: int = 0; // Used for building matrix
-    var pos: vec2i = (0, 0);
-    var done: bool = false;
     var ops: DynArray[Op] = [];
-
-    var cur_color: int = 0;
-    var cur_round: int = 0;
-    
-    var backrefs: DynArray[Node] = [];
-
-    fun add_backref(n: Node) {
-        for i in 0..backrefs.length {
-            if backrefs[i] == n { return; }
-        }
-        backrefs.push(n);
-    }
-
-    fun compute(color: int) -> (bool, vec2i) {
-        if id == id_to_watch {
-            print("compute() for ", id_to_watch);
-        }
-        if done { return (true, pos); }
-
-        // cycle?
-        if color == cur_color {
-            if verbose { print("cycle detected"); }
-            return (false, pos);
-        }
-        cur_color = color;
-
-        if ops.length == 0 {
-            if verbose { print("no ops found"); }
-            return (false, (0, 0));
-        }
-
-        var me = (false, (0, 0));
-
-        if verbose { print("trying ", ops.length, " ops"); }
-
-        for i in 0..ops.length {
-            let o = ops[i];
-            if verbose { print("trying op[", i, "]"); }
-            let result = o.compute(color);
-
-            if result.0 {
-                me = result;
-                break;
-            }
-        };
-
-        if not me.0 { return (false, (0, 0)); }
-
-        for i in 0..ops.length {
-            if id == id_to_watch {
-                print("kicking op ", i, " -> ", ops[i].op);
-            }
-            ops[i].kick(me.1);
-        }
-
-        pos = me.1;
-        done = true;
-
-        (true, pos)
-    }
 }
 
 var all_nodes: DynArray[Node] = [];
@@ -422,17 +262,18 @@ fun init() {
         let id = parse_id();
         // print(i, " => ", id);
         let node = lookup_node(id);
-        let op = new Op{};
 
         i += 4; // skip ' is '
-        if text[i] == 'a' { // at
+        let op = if text[i] == 'a' { // at
             i += 3; // skip 'at '
             let x = parse_int();
             i += 1;
             let y = parse_int();
 
-            op.op = OP_AT;
-            op.pos = (x, y);
+            new Op {
+                op: OP_AT,
+                pos: (x, y),
+            }
         }
         else if text[i] == 'b' { // between
             i += 8; // skip 'between '
@@ -441,14 +282,11 @@ fun init() {
             i += 5; // skip ' and '
             let node2 = parse_id();
 
-            op.op = OP_BETWEEN;
-            let node1 = lookup_node(node1);
-            let node2 = lookup_node(node2);
-            op.node1 = node1;
-            op.node2 = node2;
-
-            node1.add_backref(node);
-            node2.add_backref(node);
+            new Op {
+                op: OP_BETWEEN,
+                node1: lookup_node(node1),
+                node2: lookup_node(node2),
+            }
         }
         else { // offset from
             let x = parse_int();
@@ -457,14 +295,12 @@ fun init() {
             i += 6; // skip ' from '
             let parent = parse_id();
             
-            op.op = OP_FROM;
-            op.offset = (x, y);
-            let parent = lookup_node(parent);
-            op.node1 = parent;
-
-            parent.add_backref(node);
-            //parent.children.push(node);
-        }
+            new Op {
+                op: OP_FROM,
+                offset: (x, y),
+                node1: lookup_node(parent),
+            }
+        };
 
         node.ops.push(op);
 
@@ -474,8 +310,6 @@ fun init() {
     for i in 0..all_nodes.length {
         all_nodes[i].idx = i;
     }
-
-    print("made all nodes");
 
     let mat_x = new Matrix{};
     let mat_y = new Matrix{};
@@ -499,73 +333,4 @@ fun init() {
     let sol_y = mat_y.find_sol(x_node.idx);
 
     print("answer: ", (sol_x, sol_y), " -> ", (round(sol_x), round(sol_y)));
-
-    // for j in 0..5 {
-    //     var computed = 0;
-    //     for i in 0..all_nodes.length {
-    //         var c = all_nodes[i].compute(i);
-    //         if c.0 { computed += 1; }
-    //     }
-    //     print(j, " ", computed);
-    // }
-    // for i in 0..all_nodes.length {
-    //     all_nodes[i].compute(i);
-    // }
-    // for j in 0..4 {
-    //     let c = converted;
-    //     print("current c.length = ", c.length);
-    //     //converted = [];
-    //     //convert_round += 1;
-
-    //     for i in 0..c.length {
-    //         c[i].compute(i);
-    //     }
-
-
-    // }
-
-    // print("for id_to_watch = ", lookup_node(id_to_watch).compute(-2));
-
-    // let x = compute_to_id("X");
-    // let x_node = lookup_node(x);
-    // verbose = true;
-    // let pos = x_node.compute(-1);
-    // print(x, " answer = ", pos);
-
-    // print("interesting = ", id_to_watch);
-
-    // let x = compute_to_id("X");
-    // let x_node = lookup_node(x);
-    // explore_all_refs(x_node, []);
-}
-
-fun explore_all_refs_(node: Node?, explored: DynArray[Node]) {
-    let node = node else return;
-    explore_all_refs(node, explored);
-}
-
-fun explore_all_refs(node: Node, explored: DynArray[Node]) {
-    for i in 0..explored.length {
-        if explored[i] == node { return; }
-    }
-    explored.push(node);
-
-    var at = 0;
-    var from = 0;
-    var between = 0;
-    for i in 0..node.ops.length {
-        let o = node.ops[i].op;
-        if o == OP_AT { at += 1; }
-        if o == OP_FROM { from += 1; }
-        if o == OP_BETWEEN { between += 1; }
-    }
-    print(node.id, " at ", at, " from ", from, " between ", between);
-
-    for i in 0..node.backrefs.length {
-        explore_all_refs(node.backrefs[i], explored);
-    }
-    for i in 0..node.ops.length {
-        explore_all_refs_(node.ops[i].node1, explored);
-        explore_all_refs_(node.ops[i].node2, explored);
-    }
 }
