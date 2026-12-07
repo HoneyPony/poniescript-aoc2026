@@ -1,3 +1,232 @@
+let OP_AT = 0;
+let OP_FROM = 1;
+let OP_BETWEEN = 2;
+let OP_UNKNOWN = 3;
+let OP_STRETCH = 4;
+
+var converted: DynArray[Node] = [];
+
+class Op {
+    var op: int = OP_UNKNOWN;
+    var pos: vec2i = (0, 0);
+
+    var offset: vec2i = (0, 0); // OP_FROM
+
+    var node1: Node? = nil; // OP_FROM, OP_BETWEEN
+    var node2: Node? = nil; // OP_BETWEEN
+
+    fun compute(color: int) -> (bool, vec2i) {
+        if op == OP_FROM {
+            let node1 = node1.or_panic();
+            let c = node1.compute(color);
+            if not c.0 { return (false, (0, 0)); }
+            pos = c.1 + offset;
+            //op = OP_AT; // cache
+        }
+        else if op == OP_BETWEEN {
+            let a = node1.or_panic().compute(color);
+            let b = node2.or_panic().compute(color);
+            if not a.0 or not b.0 { return (false, (0, 0)); }
+            pos = (a.1 + b.1) / 2;
+            //op = OP_AT; //cache
+        }
+        else if op == OP_STRETCH {
+            let a = node1.or_panic().compute(color);
+            if not a.0 { return (false, (0, 0)); }
+
+            let delta = pos - a.1;
+            pos = a.1 + delta * 2;
+            //op = OP_AT;
+        }
+
+        return (true, pos);
+    }
+
+    fun kick(resolved: vec2i) {
+        if op == OP_FROM {
+            let node1 = node1.or_panic();
+            node1.ops.push(new Op {
+                op: OP_AT,
+                pos: resolved
+            });
+            converted.push(node1);
+        }
+        if op == OP_BETWEEN {
+            let node1 = node1.or_panic();
+            let node2 = node2.or_panic();
+            node1.ops.push(new Op {
+                op: OP_STRETCH,
+                pos: resolved,
+                node1: node2,
+            });
+
+            node2.ops.push(new Op {
+                op: OP_STRETCH,
+                pos: resolved,
+                node1: node1,
+            });
+
+            converted.push(node1);
+            converted.push(node2);
+        }
+    }
+}
+
+class Node {
+    let id: int;
+    var pos: vec2i = (0, 0);
+    var done: bool = false;
+    var ops: DynArray[Op] = [];
+
+    var cur_color: int = 0;
+
+    fun compute(color: int) -> (bool, vec2i) {
+        if done { return (true, pos); }
+
+        // cycle?
+        if color == cur_color { return (false, pos); }
+        cur_color = color;
+
+        if ops.length == 0 {
+            return (false, (0, 0));
+        }
+
+        var me = (false, (0, 0));
+
+        for i in 0..ops.length {
+            let o = ops[i];
+            let result = o.compute(color);
+
+            if result.0 {
+                me = result;
+                break;
+            }
+        };
+
+        if not me.0 { return (false, (0, 0)); }
+
+        for i in 0..ops.length {
+            ops[i].kick(me.1);
+        }
+
+        pos = me.1;
+        done = true;
+
+        (true, pos)
+    }
+}
+
+var all_nodes: DynArray[Node] = [];
+
+fun lookup_node(id: int) -> Node { // Note: linear search, cringe, when are we getting hashmaps? :)
+    for i in 0..all_nodes.length {
+        if all_nodes[i].id == id { return all_nodes[i]; }
+    }
+
+    all_nodes.push(new Node { id });
+    all_nodes[all_nodes.length - 1]
+}
+
 fun init() {
-    
+    var text = read_file("input.txt");
+    var i = 0;
+
+    fun is_id_char(c: int) -> bool { c >= 'A' and c <= 'Z' }
+
+    fun parse_id() -> int {
+        var id: int = 0;
+        while i < text.length and is_id_char(text[i]) {
+            id *= 26;
+            id += text[i] - 'A';
+            i += 1;
+        }
+        id
+    }
+
+    fun parse_int() -> int {
+        var num = 0;
+        var sign = 1;
+        if text[i] == '+' {
+            i += 1;
+        }
+        if text[i] == '-' {
+            i += 1;
+            sign = -1;
+        }
+        while i < text.length and is_digit(text[i]) {
+            num *= 10;
+            num += text[i] - '0';
+            i += 1;
+        }
+        num * sign
+    }
+
+    while i < text.length {
+        let id = parse_id();
+        print(i, " => ", id);
+        let node = lookup_node(id);
+        let op = new Op{};
+
+        i += 4; // skip ' is '
+        if text[i] == 'a' { // at
+            i += 3; // skip 'at '
+            let x = parse_int();
+            i += 1;
+            let y = parse_int();
+
+            op.op = OP_AT;
+            op.pos = (x, y);
+        }
+        else if text[i] == 'b' { // between
+            i += 8; // skip 'between '
+
+            let node1 = parse_id();
+            i += 5; // skip ' and '
+            let node2 = parse_id();
+
+            op.op = OP_BETWEEN;
+            op.node1 = lookup_node(node1);
+            op.node2 = lookup_node(node2);
+        }
+        else { // offset from
+            let x = parse_int();
+            i += 1;
+            let y = parse_int();
+            i += 6; // skip ' from '
+            let parent = parse_id();
+            
+            op.op = OP_FROM;
+            op.offset = (x, y);
+            let parent = lookup_node(parent);
+            op.node1 = parent;
+            //parent.children.push(node);
+        }
+
+        node.ops.push(op);
+
+        i += 1; // newline
+    }
+
+    print("made all nodes");
+
+    fun compute_to_id(s: StrBuf) -> int {
+        var id: int = 0;
+        for i in 0..s.length {
+            id *= 26;
+            id += s[i] - 'A';
+        }
+        id
+    }
+
+    for i in 0..all_nodes.length {
+        print(all_nodes[i].compute(i));
+    }
+    for i in 0..converted.length {
+        print(converted[i].compute(i));
+    }
+
+    let x = compute_to_id("X");
+    let x_node = lookup_node(x);
+    let pos = x_node.compute(-1);
+    print(x, " answer = ", pos);
 }
