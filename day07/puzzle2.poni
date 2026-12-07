@@ -108,7 +108,7 @@ class Matrix {
             if dif <= 0.0001 { return rows[i].elems[rows[i].elems.length - 1]; }
         }
         print("couldn't find solution :(");
-        return 0
+        return 0;
     }
 
     fun rref() {
@@ -491,6 +491,14 @@ fun init() {
 
     mat_x.rref();
     mat_y.rref();
+
+    let x = compute_to_id("X");
+    let x_node = lookup_node(x);
+
+    let sol_x = mat_x.find_sol(x_node.idx);
+    let sol_y = mat_y.find_sol(x_node.idx);
+
+    print("answer: ", (sol_x, sol_y), " -> ", (round(sol_x), round(sol_y)));
 
     // for j in 0..5 {
     //     var computed = 0;
