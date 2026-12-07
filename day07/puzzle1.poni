@@ -14,7 +14,7 @@ class Node {
 
     fun compute() -> vec2i {
         if op == OP_FROM {
-            pos = node1.or_panic().compute();
+            pos = node1.or_panic().compute() + offset;
             op = OP_AT; // cache
         }
         else if op == OP_BETWEEN {
