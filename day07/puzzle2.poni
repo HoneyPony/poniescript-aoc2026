@@ -147,7 +147,7 @@ class Matrix {
 }
 
 class Op {
-    var op: int;
+    var op: int = OP_AT;
     var pos: vec2i = (0, 0);
 
     var offset: vec2i = (0, 0); // OP_FROM
@@ -262,18 +262,17 @@ fun init() {
         let id = parse_id();
         // print(i, " => ", id);
         let node = lookup_node(id);
+        let op = new Op{};
 
         i += 4; // skip ' is '
-        let op = if text[i] == 'a' { // at
+        if text[i] == 'a' { // at
             i += 3; // skip 'at '
             let x = parse_int();
             i += 1;
             let y = parse_int();
 
-            new Op {
-                op: OP_AT,
-                pos: (x, y),
-            }
+            op.op = OP_AT;
+            op.pos = (x, y);
         }
         else if text[i] == 'b' { // between
             i += 8; // skip 'between '
@@ -282,11 +281,9 @@ fun init() {
             i += 5; // skip ' and '
             let node2 = parse_id();
 
-            new Op {
-                op: OP_BETWEEN,
-                node1: lookup_node(node1),
-                node2: lookup_node(node2),
-            }
+            op.op = OP_BETWEEN;
+            op.node1 = lookup_node(node1);
+            op.node2 = lookup_node(node2);
         }
         else { // offset from
             let x = parse_int();
@@ -295,12 +292,10 @@ fun init() {
             i += 6; // skip ' from '
             let parent = parse_id();
             
-            new Op {
-                op: OP_FROM,
-                offset: (x, y),
-                node1: lookup_node(parent),
-            }
-        };
+            op.op = OP_FROM;
+            op.offset = (x, y);
+            op.node1 = lookup_node(parent);
+        }
 
         node.ops.push(op);
 
