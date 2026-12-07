@@ -128,9 +128,4 @@ fun init() {
     let shovel = compute_to_id("SHOVEL");
     let shovel_node = lookup_node(shovel);
     let pos = shovel_node.compute();
-
-    let x = compute_to_id("X");
-    let x_node = lookup_node(x);
-    let pos = x_node.compute();
-    print(x, " answer = ", pos);
 }
