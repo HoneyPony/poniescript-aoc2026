@@ -5,6 +5,180 @@ let OP_UNKNOWN = 3;
 let OP_STRETCH = 4;
 
 var converted: DynArray[Node] = [];
+var convert_round: int = 1;
+var verbose = false;
+
+var id_to_watch = compute_to_id("FRJKTS");
+
+fun compute_to_id(s: StrBuf) -> int {
+    var id: int = 0;
+    for i in 0..s.length {
+        id *= 26;
+        id += s[i] - 'A';
+    }
+    id
+}
+
+fun next_round(node: Node) {
+    if node.cur_round != convert_round {
+        node.cur_round = convert_round;
+        converted.push(node);
+    }
+}
+
+class Row {
+    var elems: DynArray[float] = [];
+
+    fun minus(idx: int, row: Row) {
+        if elems[idx] == 0 {
+            return;
+        }
+        var coefficient = elems[idx] / row.elems[idx];
+        for i in 0..elems.length {
+            elems[i] = elems[i] - coefficient * row.elems[i];
+        }
+    }
+
+    fun sub(value: float) {
+        for i in 0..elems.length {
+            elems[i] = elems[i] - value;
+        }
+    }
+
+    fun normalize(idx: int) {
+        var coefficient = elems[idx];
+        for i in 0..elems.length {
+            elems[i] = elems[i] / coefficient;
+        }
+    }
+
+    fun print_me() {
+        var s = str("");
+        for i in 0..elems.length {
+            if i > 0 { s = str(s, ", "); }
+            s = str(s, elems[i]);
+        }
+
+        print("[", s, "]");
+    }
+
+    fun print_me2() {
+        var s = str("");
+        for i in 0..elems.length {
+            if i > 0 { s = str(s, ", "); }
+            s = str(s, round(elems[i]));
+        }
+
+        print("[", s, "]");
+    }
+}
+
+class Assign {
+    var col: int = 0;
+    var val: int = 0;
+}
+
+class Pivot {
+    var val: float = 0;
+    var col: int = 0;
+    var row: int = 0;
+}
+
+class Matrix {
+    var rows: DynArray[Row] = [];
+
+    var best: float = 100000000;
+    var got_solution: bool = false;
+
+    var test_counts: DynArray[int] = [];
+    var best_counts: DynArray[int] = [];
+
+    fun swap(idx1: int, idx2: int) {
+        var tmp = rows[idx1];
+        rows[idx1] = rows[idx2];
+        rows[idx2] = tmp;
+    }
+
+
+    fun find_sol(idx: int) -> float {
+        for i in 0..rows.length {
+            let c = rows[i].elems[idx];
+            var dif = c - 1.0;
+            if dif < 0 { dif = -dif; }
+            if dif <= 0.0001 { return rows[i].elems[rows[i].elems.length - 1]; }
+        }
+        print("couldn't find solution :(");
+        return 0
+    }
+
+    fun rref() {
+        var cols = rows[0].elems.length;
+        var row_count = rows.length;
+        var next_row = 0;
+        var next_col = 0;
+        while next_row < rows.length {
+            //print("----------");
+            //print_me2();
+            
+            var i = next_row;
+            if i >= cols - 1 { break; }
+            if next_col >= cols - 1 { break; }
+            // We want to find a row with a non-zero entry, swap it to be
+            // the ith row, and then delete it from all the other rows.
+            var from_idx = (0, false);
+            for j in next_row..row_count {
+                fun not_close_to_zero(val: float) -> bool {
+                    val > 0.0000001 or val < -0.0000001
+                }
+                var val = rows[j].elems[next_col];
+                if not_close_to_zero(val) {
+                    //print(j, " ", next_col, " ", val, " ", val * 1000.0, " ", not_close_to_zero(val), " ", val > 0.03, " ", val < 0.03);
+                    from_idx = (j, true);
+                    break;
+                }
+            }
+
+            // Okay, if we have this row, then swap it, and then delete it
+            // from every other row.
+            if from_idx.1 {
+                //print("swap --- ", next_row, " ", from_idx.0);
+                swap(next_row, from_idx.0);
+                //print_me2();
+
+                var row = rows[next_row];
+                row.normalize(next_col);
+                for j in 0..row_count {
+                    if j != next_row {
+                        rows[j].minus(next_col, row);
+                    }
+                }
+                next_row = next_row + 1;
+            }
+            next_col = next_col + 1;
+
+            
+            
+        }
+    }
+
+    fun print_me() {
+        for i in 0..rows.length {
+            rows[i].print_me();
+        }
+    }
+
+    fun print_me2() {
+        for i in 0..rows.length {
+            rows[i].print_me2();
+        }
+    }
+
+    fun good() -> bool {
+        var col_count = rows[0].elems.length;
+        var row_count = rows.length;
+        col_count <= row_count
+    }
+}
 
 class Op {
     var op: int = OP_UNKNOWN;
@@ -15,8 +189,60 @@ class Op {
     var node1: Node? = nil; // OP_FROM, OP_BETWEEN
     var node2: Node? = nil; // OP_BETWEEN
 
+    fun to_rows(parent: Node) -> (Row, Row) {
+        fun empty() -> Row {
+            let row = new Row{};
+
+            for i in 0..all_nodes.length + 1 {
+                row.elems.push(0);
+            }
+
+            row
+        }
+        
+        let p = parent.idx;
+        let rhs = all_nodes.length;
+        let x = empty();
+        let y = empty();        
+
+        if op == OP_AT {
+            x.elems[p] = 1;
+            y.elems[p] = 1;
+            x.elems[rhs] = pos.x;
+            y.elems[rhs] = pos.y;
+        }
+        else if op == OP_FROM {
+            let other = node1.or_panic().idx;
+
+            x.elems[p] = 1;
+            x.elems[other] = -1;
+            x.elems[rhs] = offset.x;
+
+            y.elems[p] = 1;
+            y.elems[other] = -1;
+            y.elems[rhs] = offset.y;
+        }
+        else if op == OP_BETWEEN {
+            let a = node1.or_panic().idx;
+            let b = node2.or_panic().idx;
+
+            x.elems[p] = 1;
+            x.elems[a] = -0.5;
+            x.elems[b] = -0.5;
+            x.elems[rhs] = 0;
+
+            y.elems[p] = 1;
+            y.elems[a] = -0.5;
+            y.elems[b] = -0.5;
+            y.elems[rhs] = 0;
+        };
+
+        (x, y)
+    }
+
     fun compute(color: int) -> (bool, vec2i) {
         if op == OP_FROM {
+            if verbose { print("OP_FROM"); }
             let node1 = node1.or_panic();
             let c = node1.compute(color);
             if not c.0 { return (false, (0, 0)); }
@@ -24,6 +250,8 @@ class Op {
             //op = OP_AT; // cache
         }
         else if op == OP_BETWEEN {
+            if verbose { print("OP_BETWEEN"); }
+
             let a = node1.or_panic().compute(color);
             let b = node2.or_panic().compute(color);
             if not a.0 or not b.0 { return (false, (0, 0)); }
@@ -31,12 +259,17 @@ class Op {
             //op = OP_AT; //cache
         }
         else if op == OP_STRETCH {
+            if verbose { print("OP_STRETCH"); }
+
             let a = node1.or_panic().compute(color);
             if not a.0 { return (false, (0, 0)); }
 
             let delta = pos - a.1;
             pos = a.1 + delta * 2;
             //op = OP_AT;
+        }
+        else {
+            if verbose { print("OP_AT"); }
         }
 
         return (true, pos);
@@ -47,9 +280,9 @@ class Op {
             let node1 = node1.or_panic();
             node1.ops.push(new Op {
                 op: OP_AT,
-                pos: resolved
+                pos: resolved - offset
             });
-            converted.push(node1);
+            next_round(node1);
         }
         if op == OP_BETWEEN {
             let node1 = node1.or_panic();
@@ -66,35 +299,56 @@ class Op {
                 node1: node1,
             });
 
-            converted.push(node1);
-            converted.push(node2);
+            next_round(node1);
+            next_round(node2);
         }
     }
 }
 
 class Node {
     let id: int;
+    var idx: int = 0; // Used for building matrix
     var pos: vec2i = (0, 0);
     var done: bool = false;
     var ops: DynArray[Op] = [];
 
     var cur_color: int = 0;
+    var cur_round: int = 0;
+    
+    var backrefs: DynArray[Node] = [];
+
+    fun add_backref(n: Node) {
+        for i in 0..backrefs.length {
+            if backrefs[i] == n { return; }
+        }
+        backrefs.push(n);
+    }
 
     fun compute(color: int) -> (bool, vec2i) {
+        if id == id_to_watch {
+            print("compute() for ", id_to_watch);
+        }
         if done { return (true, pos); }
 
         // cycle?
-        if color == cur_color { return (false, pos); }
+        if color == cur_color {
+            if verbose { print("cycle detected"); }
+            return (false, pos);
+        }
         cur_color = color;
 
         if ops.length == 0 {
+            if verbose { print("no ops found"); }
             return (false, (0, 0));
         }
 
         var me = (false, (0, 0));
 
+        if verbose { print("trying ", ops.length, " ops"); }
+
         for i in 0..ops.length {
             let o = ops[i];
+            if verbose { print("trying op[", i, "]"); }
             let result = o.compute(color);
 
             if result.0 {
@@ -106,6 +360,9 @@ class Node {
         if not me.0 { return (false, (0, 0)); }
 
         for i in 0..ops.length {
+            if id == id_to_watch {
+                print("kicking op ", i, " -> ", ops[i].op);
+            }
             ops[i].kick(me.1);
         }
 
@@ -163,7 +420,7 @@ fun init() {
 
     while i < text.length {
         let id = parse_id();
-        print(i, " => ", id);
+        // print(i, " => ", id);
         let node = lookup_node(id);
         let op = new Op{};
 
@@ -185,8 +442,13 @@ fun init() {
             let node2 = parse_id();
 
             op.op = OP_BETWEEN;
-            op.node1 = lookup_node(node1);
-            op.node2 = lookup_node(node2);
+            let node1 = lookup_node(node1);
+            let node2 = lookup_node(node2);
+            op.node1 = node1;
+            op.node2 = node2;
+
+            node1.add_backref(node);
+            node2.add_backref(node);
         }
         else { // offset from
             let x = parse_int();
@@ -199,6 +461,8 @@ fun init() {
             op.offset = (x, y);
             let parent = lookup_node(parent);
             op.node1 = parent;
+
+            parent.add_backref(node);
             //parent.children.push(node);
         }
 
@@ -207,26 +471,93 @@ fun init() {
         i += 1; // newline
     }
 
+    for i in 0..all_nodes.length {
+        all_nodes[i].idx = i;
+    }
+
     print("made all nodes");
 
-    fun compute_to_id(s: StrBuf) -> int {
-        var id: int = 0;
-        for i in 0..s.length {
-            id *= 26;
-            id += s[i] - 'A';
-        }
-        id
-    }
-
+    let mat_x = new Matrix{};
+    let mat_y = new Matrix{};
     for i in 0..all_nodes.length {
-        print(all_nodes[i].compute(i));
-    }
-    for i in 0..converted.length {
-        print(converted[i].compute(i));
+        let n = all_nodes[i];
+        for j in 0..n.ops.length {
+            let op = n.ops[j];
+            let rows = op.to_rows(n);
+            mat_x.rows.push(rows.0);
+            mat_y.rows.push(rows.1);
+        }
     }
 
-    let x = compute_to_id("X");
-    let x_node = lookup_node(x);
-    let pos = x_node.compute(-1);
-    print(x, " answer = ", pos);
+    mat_x.rref();
+    mat_y.rref();
+
+    // for j in 0..5 {
+    //     var computed = 0;
+    //     for i in 0..all_nodes.length {
+    //         var c = all_nodes[i].compute(i);
+    //         if c.0 { computed += 1; }
+    //     }
+    //     print(j, " ", computed);
+    // }
+    // for i in 0..all_nodes.length {
+    //     all_nodes[i].compute(i);
+    // }
+    // for j in 0..4 {
+    //     let c = converted;
+    //     print("current c.length = ", c.length);
+    //     //converted = [];
+    //     //convert_round += 1;
+
+    //     for i in 0..c.length {
+    //         c[i].compute(i);
+    //     }
+
+
+    // }
+
+    // print("for id_to_watch = ", lookup_node(id_to_watch).compute(-2));
+
+    // let x = compute_to_id("X");
+    // let x_node = lookup_node(x);
+    // verbose = true;
+    // let pos = x_node.compute(-1);
+    // print(x, " answer = ", pos);
+
+    // print("interesting = ", id_to_watch);
+
+    // let x = compute_to_id("X");
+    // let x_node = lookup_node(x);
+    // explore_all_refs(x_node, []);
+}
+
+fun explore_all_refs_(node: Node?, explored: DynArray[Node]) {
+    let node = node else return;
+    explore_all_refs(node, explored);
+}
+
+fun explore_all_refs(node: Node, explored: DynArray[Node]) {
+    for i in 0..explored.length {
+        if explored[i] == node { return; }
+    }
+    explored.push(node);
+
+    var at = 0;
+    var from = 0;
+    var between = 0;
+    for i in 0..node.ops.length {
+        let o = node.ops[i].op;
+        if o == OP_AT { at += 1; }
+        if o == OP_FROM { from += 1; }
+        if o == OP_BETWEEN { between += 1; }
+    }
+    print(node.id, " at ", at, " from ", from, " between ", between);
+
+    for i in 0..node.backrefs.length {
+        explore_all_refs(node.backrefs[i], explored);
+    }
+    for i in 0..node.ops.length {
+        explore_all_refs_(node.ops[i].node1, explored);
+        explore_all_refs_(node.ops[i].node2, explored);
+    }
 }
