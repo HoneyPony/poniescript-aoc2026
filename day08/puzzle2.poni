@@ -74,10 +74,13 @@ fun compute_raw(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) ->
         return seed[idx];
     }
 
-    let prev_chunk = (chunk.0 - chunk.1, chunk.1 - 1);
-    if idx < prev_chunk.0 {
-        return compute_raw(seed, idx, prev_chunk, memo);
-    }
+    let prev_chunk = loop {
+        let prev_chunk = (chunk.0 - chunk.1, chunk.1 - 1);
+        if idx >= prev_chunk.0 { break prev_chunk; }
+
+        // Index within previous chunk, replace chunk with previous.
+        chunk = prev_chunk;
+    };
 
     // At this point, we know we're in the large chunk.
     // Note: ITER idx is equal to step.
