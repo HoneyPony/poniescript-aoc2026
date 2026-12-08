@@ -50,34 +50,57 @@ class Memo {
         return -1; // sentinel
     }
 
-    // fun compute_lengths(seed: DynArray[int], needed: int) {
-    //     var length = seed.length;
-    //     var step = 0;
-        
-    //     while length <= needed {
-    //         lengths.push((length, step));
-    //         step += 1;
-    //         length += step;
-    //     }
-    // }
+    
 }
 
-fun compute_raw(seed: DynArray[int], idx: int, memo: Memo) -> int {
+// Computes (length of last chunk, step to get there)
+fun compute_lengths(seed: DynArray[int], needed: int) -> (int, int) {
+    var length = seed.length;
+    var step = 0;
+    
+    while length <= needed {
+        step += 1;
+        length += step;
+        //print((length, step));
+    };
+
+    return (length, step);
+}
+
+fun compute_raw(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) -> int {
+    //print("computing ", idx, " in ", chunk);
     if idx < seed.length {
+        //print(idx, " ", seed.length);
         return seed[idx];
     }
 
-    0
+    let prev_chunk = (chunk.0 - chunk.1, chunk.1 - 1);
+    if idx < prev_chunk.0 {
+        return compute_raw(seed, idx, prev_chunk, memo);
+    }
+
+    // At this point, we know we're in the large chunk.
+    // Note: ITER idx is equal to step.
+
+    // Distance of 'idx' from OUR top is the offset from the ITER idx.
+
+    let top = chunk.0;
+    let dist = top - idx - 1;
+    let iter_idx = chunk.1 - 1;
+    // let len = chunk.1;
+    return compute_raw(seed, iter_idx + dist, prev_chunk, memo);
 }
 
-fun compute(seed: DynArray[int], idx: int, memo: Memo) -> int {
-    let lookup = memo.lookup(idx);
-    if lookup >= 0 { return lookup; }
+fun compute(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) -> int {
+    return compute_raw(seed, idx, chunk, memo); // skip memoization for now...?
 
-    let answer = compute_raw(seed, idx, memo);
-    memo.memo.push((idx, answer));
+    // let lookup = memo.lookup(idx);
+    // if lookup >= 0 { return lookup; }
+
+    // let answer = compute_raw(seed, idx, chunk, memo);
+    // memo.memo.push((idx, answer));
     
-    answer
+    // answer
 }
 
 fun init() {
@@ -85,6 +108,20 @@ fun init() {
     input.start += 100000000000000;
     let memo = new Memo{};
 
-    // memo.compute_lengths(input.seed, input.start + input.length);
-    // print(memo.lengths.length);
+    // print(compute_lengths(input.seed, 7));
+    // print(compute_lengths(input.seed, 8));
+    // print(compute_lengths(input.seed, 9));
+    // print(compute_lengths(input.seed, 10));
+    // print(compute_lengths(input.seed, 11));
+
+    let last_chunk = compute_lengths(input.seed, input.start + input.length);
+    print(last_chunk);
+
+    let result: DynArray[int] = [];
+    for i in 0..input.length {
+        let next = compute(input.seed, input.start - 1 + i, last_chunk, memo);
+        result.push(next);
+    }
+
+    print(chars_to_str(result));
 }
