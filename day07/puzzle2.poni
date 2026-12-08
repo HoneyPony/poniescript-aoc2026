@@ -159,7 +159,7 @@ class Op {
         fun empty() -> Row {
             let row = new Row{};
 
-            for i in 0..all_nodes.length + 1 {
+            for i in 0..mat_nodes.length + 1 {
                 row.elems.push(0);
             }
 
@@ -167,7 +167,7 @@ class Op {
         }
         
         let p = parent.idx;
-        let rhs = all_nodes.length;
+        let rhs = mat_nodes.length;
         let x = empty();
         let y = empty();        
 
@@ -211,9 +211,11 @@ class Node {
     let id: int;
     var idx: int = 0; // Used for building matrix
     var ops: DynArray[Op] = [];
+    var backrefs: DynArray[Node] = [];
 }
 
 var all_nodes: DynArray[Node] = [];
+var mat_nodes: DynArray[Node] = [];
 
 fun lookup_node(id: int) -> Node { // Note: linear search, cringe, when are we getting hashmaps? :)
     for i in 0..all_nodes.length {
@@ -222,6 +224,33 @@ fun lookup_node(id: int) -> Node { // Note: linear search, cringe, when are we g
 
     all_nodes.push(new Node { id });
     all_nodes[all_nodes.length - 1]
+}
+
+fun find_connected_nodes(node: Node, out: DynArray[Node]) -> DynArray[Node] {
+    // Note to self: Could closures have an alternate implementation where they implicitly added parameters?
+    // I guess only for non-escaping functions...
+    fun add(node: Node, out: DynArray[Node]) -> bool { 
+        for i in 0..out.length {
+            if out[i] == node { return false; }
+        }
+        out.push(node);
+        true
+    }
+
+    if add(node, out) { // New node, iterate over children
+        for i in 0..node.backrefs.length {
+            let node = node.backrefs[i];
+            find_connected_nodes(node, out);
+        }
+
+        for i in 0..node.ops.length {
+            let op = node.ops[i];
+            if op.node1.is_some() { find_connected_nodes(op.node1.or_panic(), out); }
+            if op.node2.is_some() { find_connected_nodes(op.node2.or_panic(), out); }
+        }
+    }
+
+    out
 }
 
 fun init() {
@@ -282,8 +311,12 @@ fun init() {
             let node2 = parse_id();
 
             op.op = OP_BETWEEN;
-            op.node1 = lookup_node(node1);
-            op.node2 = lookup_node(node2);
+            let node1 = lookup_node(node1);
+            let node2 = lookup_node(node2);
+            op.node1 = node1;
+            op.node2 = node2;
+            node1.backrefs.push(node);
+            node2.backrefs.push(node);
         }
         else { // offset from
             let x = parse_int();
@@ -294,7 +327,9 @@ fun init() {
             
             op.op = OP_FROM;
             op.offset = (x, y);
-            op.node1 = lookup_node(parent);
+            let node1 = lookup_node(parent);
+            op.node1 = node1;
+            node1.backrefs.push(node);
         }
 
         node.ops.push(op);
@@ -302,14 +337,19 @@ fun init() {
         i += 1; // newline
     }
 
-    for i in 0..all_nodes.length {
-        all_nodes[i].idx = i;
+    let x = compute_to_id("X");
+    let x_node = lookup_node(x);
+    mat_nodes = find_connected_nodes(x_node, []);
+    print("mat_nodes: ", mat_nodes.length, " all_nodes: ", all_nodes.length);
+
+    for i in 0..mat_nodes.length {
+        mat_nodes[i].idx = i;
     }
 
     let mat_x = new Matrix{};
     let mat_y = new Matrix{};
-    for i in 0..all_nodes.length {
-        let n = all_nodes[i];
+    for i in 0..mat_nodes.length {
+        let n = mat_nodes[i];
         for j in 0..n.ops.length {
             let op = n.ops[j];
             let rows = op.to_rows(n);
@@ -321,8 +361,7 @@ fun init() {
     mat_x.rref();
     mat_y.rref();
 
-    let x = compute_to_id("X");
-    let x_node = lookup_node(x);
+    
 
     let sol_x = mat_x.find_sol(x_node.idx);
     let sol_y = mat_y.find_sol(x_node.idx);
