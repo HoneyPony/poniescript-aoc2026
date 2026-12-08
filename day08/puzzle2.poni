@@ -36,23 +36,6 @@ fun parse() -> Input {
     }
 }
 
-class Memo {
-    var memo: DynArray[(int, int)] = [];
-    // var lengths: DynArray[(int, int)] = [];
-
-    fun lookup(idx: int) -> int {
-        for i in 0..memo.length {
-            if memo[i].0 == idx {
-                return memo[i].1;
-            }
-        }
-
-        return -1; // sentinel
-    }
-
-    
-}
-
 // Computes (length of last chunk, step to get there)
 fun compute_lengths(seed: DynArray[int], needed: int) -> (int, int) {
     var length = seed.length;
@@ -61,16 +44,13 @@ fun compute_lengths(seed: DynArray[int], needed: int) -> (int, int) {
     while length <= needed {
         step += 1;
         length += step;
-        //print((length, step));
     };
 
     return (length, step);
 }
 
-fun compute_raw(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) -> int {
-    //print("computing ", idx, " in ", chunk);
+fun compute(seed: DynArray[int], idx: int, chunk: (int, int)) -> int {
     if idx < seed.length {
-        //print(idx, " ", seed.length);
         return seed[idx];
     }
 
@@ -83,46 +63,27 @@ fun compute_raw(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) ->
     };
 
     // At this point, we know we're in the large chunk.
-    // Note: ITER idx is equal to step.
+    // Note: ITER idx is equal to step minus 1.
 
     // Distance of 'idx' from OUR top is the offset from the ITER idx.
 
     let top = chunk.0;
     let dist = top - idx - 1;
     let iter_idx = chunk.1 - 1;
-    // let len = chunk.1;
-    return compute_raw(seed, iter_idx + dist, prev_chunk, memo);
-}
 
-fun compute(seed: DynArray[int], idx: int, chunk: (int, int), memo: Memo) -> int {
-    return compute_raw(seed, idx, chunk, memo); // skip memoization for now...?
-
-    // let lookup = memo.lookup(idx);
-    // if lookup >= 0 { return lookup; }
-
-    // let answer = compute_raw(seed, idx, chunk, memo);
-    // memo.memo.push((idx, answer));
-    
-    // answer
+    return compute(seed, iter_idx + dist, prev_chunk);
 }
 
 fun init() {
     let input = parse();
     input.start += 100000000000000;
-    let memo = new Memo{};
-
-    // print(compute_lengths(input.seed, 7));
-    // print(compute_lengths(input.seed, 8));
-    // print(compute_lengths(input.seed, 9));
-    // print(compute_lengths(input.seed, 10));
-    // print(compute_lengths(input.seed, 11));
 
     let last_chunk = compute_lengths(input.seed, input.start + input.length);
-    print(last_chunk);
+    // print(last_chunk);
 
     let result: DynArray[int] = [];
     for i in 0..input.length {
-        let next = compute(input.seed, input.start - 1 + i, last_chunk, memo);
+        let next = compute(input.seed, input.start - 1 + i, last_chunk);
         result.push(next);
     }
 
