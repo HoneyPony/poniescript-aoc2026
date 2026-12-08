@@ -1,3 +1,90 @@
-fun init() {
+class Input {
+    var seed: DynArray[int] = [];
+    var start: int = 0;
+    var length: int = 0;
+}
+
+fun parse() -> Input {
+    var text = read_file("input.txt");
+
+    var seed: DynArray[int] = [];
+    var i = 0;
+    i += 6; // Skip 'Seed: '
+    while text[i] != '\n' {
+        seed.push(text[i]);
+        i += 1;
+    }
+    i += 1;
+    i += 16;
+    var start = 0;
+    while text[i] != '\n' {
+        start *= 10;
+        start += text[i] - '0';
+        i += 1;
+    }
+    i += 1;
+    i += 17;
+    var length = 0;
+    while text[i] != '\n' {
+        length *= 10;
+        length += text[i] - '0';
+        i += 1;
+    }
+
+    new Input {
+        seed, start, length
+    }
+}
+
+class Memo {
+    var memo: DynArray[(int, int)] = [];
+    // var lengths: DynArray[(int, int)] = [];
+
+    fun lookup(idx: int) -> int {
+        for i in 0..memo.length {
+            if memo[i].0 == idx {
+                return memo[i].1;
+            }
+        }
+
+        return -1; // sentinel
+    }
+
+    // fun compute_lengths(seed: DynArray[int], needed: int) {
+    //     var length = seed.length;
+    //     var step = 0;
+        
+    //     while length <= needed {
+    //         lengths.push((length, step));
+    //         step += 1;
+    //         length += step;
+    //     }
+    // }
+}
+
+fun compute_raw(seed: DynArray[int], idx: int, memo: Memo) -> int {
+    if idx < seed.length {
+        return seed[idx];
+    }
+
+    0
+}
+
+fun compute(seed: DynArray[int], idx: int, memo: Memo) -> int {
+    let lookup = memo.lookup(idx);
+    if lookup >= 0 { return lookup; }
+
+    let answer = compute_raw(seed, idx, memo);
+    memo.memo.push((idx, answer));
     
+    answer
+}
+
+fun init() {
+    let input = parse();
+    input.start += 100000000000000;
+    let memo = new Memo{};
+
+    // memo.compute_lengths(input.seed, input.start + input.length);
+    // print(memo.lengths.length);
 }
