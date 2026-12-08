@@ -27,6 +27,25 @@ read_file(PONI_ABI(ps_strbuf *path)) {
     return buf;
 }
 
+static inline
+PS_FUN("chars_to_str")
+ps_strbuf*
+ps_chars_to_str(PONI_ABI(PS_DYN_ARRAY(ps_int) array)) PS_DONT_DEFINE {
+    struct ps_dynarray_header *h = array;
+
+    struct {
+        struct ps_array_header header;
+        ps_int contents[];
+    } *inner = h->buffer;
+
+    ps_strbuf *buf = ps_strbuf_new(ctx, h->length);
+    for(ps_int i = 0; i < h->length; i += 1) {
+        ps_strfmt_char(ctx, buf, (char)inner->contents[i]);
+    }
+
+    return buf;
+}
+
 /// Returns whether the given character is an ASCII digit ['0'..'9'].
 static inline
 PS_FUN("is_digit")
