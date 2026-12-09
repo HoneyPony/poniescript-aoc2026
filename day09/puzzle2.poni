@@ -1,3 +1,473 @@
-fun init() {
+let LEFT = 0;
+let UP = 1;
+let RIGHT = 2;
+let DOWN = 3;
+
+let UNKNOWN = 'u';
+let BLOCKED = 'b';
+let WIRE = 'w';
+
+fun opposite(dir: int) -> int {
+    (dir + 2) % 4
+}
+
+let DUMMY_NODE = new Node { pos: (-1, -1) };
+
+class Component {
+    //var nodes: DynArray[Node] = [];
+    var end1: Node = DUMMY_NODE;
+    var end2: Node = DUMMY_NODE;
+
+    var visited = false;
+}
+
+let O_0 = [UP, DOWN];
+let O_1 = [LEFT, RIGHT];
+let O_2 = [RIGHT, DOWN];
+let O_3 = [LEFT, DOWN];
+let O_4 = [RIGHT, UP];
+let O_5 = [LEFT, UP];
+let O_6: Array[int] = [];
+
+class Node {
+    var type: int = 0;
+    var connections: Array[Node?] = [nil, nil, nil, nil];
+    let pos: vec2i;
+
+    var edges: Array[int] = [UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN];
+
+    var known_component: Component? = nil;
+
+    fun populate_own() {
+        for i in 0..connections.length {
+            if not connections[i].is_some() {
+                edges[i] = BLOCKED;
+            }
+        }
+    }
+
+    fun outgoing() -> Array[int] {
+        if type == '|' { return O_0; }
+        if type == '-' { return O_1; }
+        if type == 'F' { return O_2; }
+        if type == '7' { return O_3; }
+        if type == 'L' { return O_4; }
+        if type == 'J' { return O_5; }
+        if type == '#' { return O_6; }
+        // '.' -- return empty for now
+        return [];
+    }
+
+    fun walls() -> Array[int] {
+        if type == '-' { return [UP, DOWN]; }
+        if type == '|' { return [LEFT, RIGHT]; }
+        if type == 'J' { return [RIGHT, DOWN]; }
+        if type == 'L' { return [LEFT, DOWN]; }
+        if type == '7' { return [RIGHT, UP]; }
+        if type == 'F' { return [LEFT, UP]; }
+        if type == '#' { return [LEFT, UP, RIGHT, DOWN]; }
+        // '.' -- return empty for now
+        return [];
+    }
+
+    fun microseconds_ty() -> int {
+        if type == '|' { 2 }
+        else if type == '-' { 3 }
+        else if type == 'F' { 5 }
+        else if type == '7' { 7 }
+        else if type == 'L' { 11 }
+        else if type == 'J' { 13 }
+        else { 0 }
+    }
+
+    fun microseconds() -> int {
+        microseconds_ty() * (1 + 1000 * pos.x + pos.y)
+    }
+
+    fun blocked(dir: int) -> bool {
+        edges[dir % 4] == BLOCKED
+    }
+    fun wire(dir: int) -> bool { edges[dir % 4] == WIRE }
+
+    fun resolve() {
+        if type != '.' { return; }
+        for i in 0..4 {
+            if (wire(i) and wire(i + 1)) or (blocked(i + 2) and blocked(i + 3)) {// and blocked(i + 2) and blocked(i + 3) {
+                //print(chars_to_str(edges));
+                type = ['J', 'L', 'F', '7'][i];
+                return;
+            }
+
+            if (wire(i) and wire(i + 2)) or (blocked(i + 1) and blocked(i + 3)) {
+                type = ['-', '|'][i % 2];
+                return;
+            }
+        }
+    }
+
+    fun has_wire(dir: int) -> bool {
+        let wires = outgoing();
+        for i in 0..wires.length {
+            if wires[i] == dir { return true; }
+        }
+        false
+    }
+
+    fun get_other_end(exclude_dir: int) -> int {
+        let wires = outgoing();
+        for i in 0..wires.length {
+            if wires[i] == exclude_dir { continue; }
+            return wires[i];
+        }
+
+        return -1;
+    }
+
+    fun get_other_end_for_search(exclude_dir: int) -> (Node?, int) {
+        let end = get_other_end(exclude_dir);
+        //print(chars_to_str([type]), " - ", exclude_dir, " - ", end);
+        (connections[end], end)
+    }
+
+    // Actually works for any node because we don't read from edges...
+    fun as_known_node_get_disconnected_end() -> (Node?, int) {
+        let wires = outgoing();
+        for i in 0..wires.length {
+            let w = wires[i];
+            //print("checking i: ", self.connections[w].is_some());
+            let node = self.connections[w] else continue;
+            //print("checking i: ", chars_to_str([node.type]));
+            if node.type == '.' { return (node, opposite(w)); }
+        }
+        return (nil, -1); // Shouldn't happen for valid inputs
+    }
+
+    fun build_component(exclude_dir: int, which: bool, comp: Component) {
+        known_component = comp;
+
+        let other_end = get_other_end(exclude_dir);
+        if other_end < 0 { print("UH OH!!!"); }
+        let conn = connections[other_end] else {
+            // I'm the end node.
+            if which {
+                comp.end2 = self;
+            }
+            else {
+                comp.end1 = self;
+            }
+            return;
+        };
+
+        // Also the end node in this case.
+        if conn.type == '.' {
+            if which {
+                comp.end2 = self;
+            }
+            else {
+                comp.end1 = self;
+            }
+            return;
+        }
+        conn.build_component(opposite(other_end), which, comp);
+    }
+
+    fun connect(other: Node, dir: int) {
+        //print("connect ", self.pos, " ", other.pos, " ", dir);
+        connections[dir] = other;
+        other.connections[opposite(dir)] = self;
+    }
+}
+
+fun populate_edges(arr: DynArray[Node], pop_own: bool) {
+    for i in 0..arr.length {
+        let out = arr[i].outgoing();
+        for j in 0..out.length {
+            let dir = out[j];
+            let node = arr[i].connections[dir] else continue;
+            node.edges[opposite(dir)] = WIRE;
+        }
+
+        let walls = arr[i].walls();
+        for j in 0..walls.length {
+            let dir = walls[j];
+            let node = arr[i].connections[dir] else continue;
+            node.edges[opposite(dir)] = BLOCKED;
+        }
+
+        if pop_own { arr[i].populate_own(); }
+    }
+}
+
+fun print_grid(rows: DynArray[DynArray[Node]]) {
+    for i in 0..rows.length {
+        let as_chars: DynArray[int] = [];
+        for j in 0..rows[i].length {
+            as_chars.push(rows[i][j].type);
+        }
+        print(chars_to_str(as_chars));
+    }
+}
+
+let all: DynArray[Node] = [];
+let global_grid: DynArray[DynArray[Node]] = [];
+let components: DynArray[Component] = [];
+
+fun build_components() {
+    for i in 0..all.length {
+        let node = all[i];
+        if node.known_component.is_some() { continue; }
+        if node.type == '#' or node.type == '.' { continue; }
+
+        let wires = node.outgoing();
+        let component = new Component{};
+        for i in 0..wires.length {
+            node.build_component(wires[i], i > 0, component);
+        }
+        components.push(component);
+    }
+}
+
+let CAND_0 = ['-', '7', 'J'];
+let CAND_1 = ['|', 'J', 'L'];
+let CAND_2 = ['|', 'F', '7'];
+let CAND_3 = ['-', 'F', 'L'];
+
+fun candidates(incoming_dir: int) -> Array[int] {
+    if incoming_dir == LEFT {
+        return CAND_0;
+    }
+    else if incoming_dir == UP {
+        return CAND_1;
+    }
+    else if incoming_dir == DOWN {
+        return CAND_2;
+    }
+    else { // RIGHT
+        return CAND_3;
+    }
+}
+
+fun try_to_fill_place(node: Node, incoming_dir: int) -> bool {
+    //print("trying to fill ", node.pos);
+    if node.type != '.' {
+        // Something bad has happened.
+        //print("UH OH!!");
+        return false;
+    }
+    let cand = candidates(incoming_dir);
+    let cand_info: Array[(Node?, int, bool)] = [(nil, 0, false), (nil, 0, false), (nil, 0, false)];
+    for i in 0..cand.length {
+        node.type = cand[i];
+        let end = node.get_other_end_for_search(incoming_dir);
+
+        let next = end.0 else continue;
+        cand_info[i] = ( // BUG: array[i].0 = thing doesn't work
+            end.0,
+            end.1,
+            next.known_component.is_some() and next.has_wire(opposite(incoming_dir))
+        );
+    }
+
+    unknowns_filled += 1;
+
+    fun handle(node: Node, cand: int, cand_info: (Node?, int, bool)) -> bool {
+        node.type = cand;
+        // print_grid(global_grid);
+        //print("trying ", chars_to_str([node.type]));
+        let end = (cand_info.0, cand_info.1);
+
+        if not end.0.is_some() {
+            // Ran into wall, retry.
+            return false;
+        }
+        let next = end.0.or_panic(); // Should not fail for valid inputs
+        
+        if (next.type != '.') and (next.type == '#' or not next.has_wire(opposite(end.1))) {
+            // Bad candidate because we can't connect to this node. Continue.
+            return false;
+        }
+
+        if next.known_component.is_some() {
+            if search(next.known_component.or_panic(), next) {
+                return true;
+            }
+        }
+        else {
+            // Found another candidate for node to fill, try that.
+            if try_to_fill_place(next, opposite(end.1)) {
+                return true;
+            }
+        }
+
+        false
+    }
+
+    for i in 0..cand_info.length {
+        // Prefer candidates that connect a component
+        if cand_info[i].2 {
+            if handle(node, cand[i], cand_info[i]) { return true; }
+        }
+    }
+
+    for i in 0..cand_info.length {
+        if not cand_info[i].2 {
+            if handle(node, cand[i], cand_info[i]) { return true; }
+        }
+    }
+
+    // for i in 0..cand.length {
+    //     node.type = cand[i];
+    //     //print_grid(global_grid);
+    //     //print("trying ", chars_to_str([node.type]));
+    //     let end = node.get_other_end_for_search(incoming_dir);
+    //     if not end.0.is_some() {
+    //         // Ran into wall, retry.
+    //         continue;
+    //     }
+    //     let next = end.0.or_panic(); // Should not fail for valid inputs
+        
+    //     if (next.type != '.') and (next.type == '#' or not next.has_wire(opposite(end.1))) {
+    //         // Bad candidate because we can't connect to this node. Continue.
+    //         continue;
+    //     }
+
+    //     if next.known_component.is_some() {
+    //         if search(next.known_component.or_panic(), next) {
+    //             return true;
+    //         }
+    //     }
+    //     else {
+    //         // Found another candidate for node to fill, try that.
+    //         if try_to_fill_place(next, opposite(end.1)) {
+    //             return true;
+    //         }
+    //     }
+    // }
+    // Well, we failed to connect the component. So reset our type back and try
+    // again later.
+    node.type = '.';
+    unknowns_filled -= 1;
+    return false;
+}
+
+var component_depth = 0;
+var unknowns_filled = 0;
+var unknowns_needed = 0;
+
+fun search(component: Component, from_node: Node) -> bool {
+    if component.visited {
+        if unknowns_filled >= unknowns_needed and component_depth >= components.length {
+            print("unknowns: ", unknowns_filled, "/", unknowns_needed);
+            print("components: ", component_depth, "/", components.length);
+            return true; // Connected ALL components!!!
+        }
+        return false;
+    }
     
+    component.visited = true;
+    component_depth += 1;
+    let node = if from_node == component.end1 { component.end2 } else { component.end1 };
+    //print("where: ", node.pos);
+    let place = node.as_known_node_get_disconnected_end();
+    
+
+    if not place.0.is_some() {
+        // I think this happens when we hit a cycle..?
+        component_depth -= 1;
+        component.visited = false;
+        return false;
+    }
+
+    if try_to_fill_place(place.0.or_panic(), place.1) {
+        return true;
+    }
+    component_depth -= 1;
+    component.visited = false;
+    return false;
+}
+
+fun init() {
+    let text = read_file("testsmall.txt");
+
+    var rows: DynArray[DynArray[Node]] = global_grid;
+    
+    var unknown: DynArray[Node] = [];
+
+    var i = 0;
+    var last = -1;
+    while i < text.length {
+        var row: DynArray[Node] = [];
+        while text[i] != '\n' {
+            let next = new Node { type: text[i], pos: (row.length, rows.length) };
+            if row.length > 0 {
+                next.connect(row[row.length - 1], LEFT);
+            }
+            if last >= 0 {
+                next.connect(rows[last][row.length], UP);
+            }
+            row.push(next);
+            all.push(next);
+            if next.type == '.' {
+                unknown.push(next);
+            }
+            i += 1;
+        }
+        rows.push(row);
+        i += 1;
+        last += 1;
+    }
+
+    print(all.length, " ", unknown.length);//")
+
+    populate_edges(all, true);
+
+    //print_grid(rows);
+
+
+    loop {
+        let unknown_count = unknown.length;
+        let new_unknown: DynArray[Node] = [];
+        let new_known: DynArray[Node] = [];
+        for i in 0..unknown.length {
+            unknown[i].resolve();
+            if unknown[i].type == '.' {
+                new_unknown.push(unknown[i]);
+            }
+            else {
+                new_known.push(unknown[i]);
+            }
+        }
+
+        if new_unknown.length == unknown_count {
+            print("no more resolves, done.");
+            break;
+        }
+
+        print("resolved ", new_known.length, " new nodes.");
+
+        //print_grid(rows);
+
+        unknown = new_unknown;
+        populate_edges(new_known, false); // Populate new info
+    }
+
+    print_grid(rows);
+
+    build_components();
+    unknowns_needed = unknown.length;
+
+    print("components: ", components.length);
+
+    print(search(components[0], components[0].end2));
+    compute_microseconds();    
+
+    print_grid(rows);
+}
+
+fun compute_microseconds() {
+    var microseconds = 0;
+    for i in 0..all.length {
+        microseconds += all[i].microseconds();
+    }
+    print("answer = ", microseconds);
 }
