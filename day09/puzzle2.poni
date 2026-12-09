@@ -60,7 +60,7 @@ class Sea {
         for i in 0..edges.length {
             let q = edges[i];
             let q = q.3;
-            let q: bool = q.visited_as_comp;
+            let q: bool = q.visited_as_comp_new();  // Very weird compiler behavior here..
             if not q {
                 next_edge = i; break;
             }
@@ -72,7 +72,7 @@ class Sea {
         // print(components_visited, " ", components.length, " ", nodes_visited, " ", nodes.length);
         if edge_idx >= edges.length {
             // All components are visited. Is this a valid permutation?
-            // print(components_visited, " ", components.length, " ", nodes_visited, " ", nodes.length);
+            print(components_visited, " ", edges.length, " ", nodes_visited, " ", nodes.length);
             if components_visited >= edges.length and nodes_visited >= nodes.length {
                 // Found a valid permutation!
                 permutations.push(perm.clone());
@@ -82,12 +82,14 @@ class Sea {
 
         // Okay, we're visiting that component.
         components_visited += 1;
-        edges[edge_idx].3.visited_as_comp = true;
+        edges[edge_idx].3.visited_as_comp += 1;
+
+        //print("visiting ", edge_idx, " -> ", components_visited);
 
         // Found an edge. Build a new connection along that edge.
         try_to_fill_place(perm, edges[edge_idx].0, edges[edge_idx].2, edge_idx + 1, edges[edge_idx].3);
 
-        edges[edge_idx].3.visited_as_comp = false;
+        edges[edge_idx].3.visited_as_comp -= 1;
         components_visited -= 1;
 
     }
@@ -115,27 +117,30 @@ class Sea {
         if next.known_component.is_some() {
             // Mark that component as visited.
             let comp = next.known_component.or_panic();
-            if comp == incoming_comp.known_component {
-                // Cycle, don't accept this.
-                return false;
-            }
-            if next.visited_as_comp {
+            if next.visited_as_comp >= next.as_component_count {
                 // If it's already visited, this is a dead end (cycle). (We assume we can't mark all components
                 // from one sea).
                 return false;
             }
+            if comp == incoming_comp.known_component {
+                // Cycle, don't accept this.
+                return false;
+            }
+           
 
             //let mark_visited = not comp.visited;
             //if mark_visited {
-                next.visited_as_comp = true;
+                next.visited_as_comp += 1;
                 components_visited += 1;
+        //print("visiting ", next.pos, " -> ", components_visited);
+
             //}
             perm.connections.push((incoming_comp.known_component.or_panic(), comp));
             search(perm, edge_idx);
             perm.connections.pop_or_panic();
             //if mark_visited {
                 components_visited -= 1;
-                next.visited_as_comp = false;
+                next.visited_as_comp -= 1;
             //}
         }
         else {
@@ -213,7 +218,10 @@ class Node {
     var is_component_end: bool = false;
     var known_sea: Sea? = nil;
 
-    var visited_as_comp = false;
+    var visited_as_comp: int = 0;
+    var as_component_count: int = 0;
+
+    fun visited_as_comp_new() -> bool { visited_as_comp >= as_component_count }
 
     // fun populate_own() {
     //     for i in 0..connections.length {
@@ -375,6 +383,7 @@ class Node {
                 comp.end1 = self;
             }
             is_component_end = true;
+            as_component_count += 1;
             return;
         };
 
@@ -387,6 +396,7 @@ class Node {
                 comp.end1 = self;
             }
             is_component_end = true;
+            as_component_count += 1;
             return;
         }
         conn.build_component(opposite(other_end), which, comp);
@@ -701,7 +711,7 @@ fun init() {
     print("components: ", components.length, " seas: ", seas.length, " unknowns: ", unknowns_needed);
 
     for i in 0..seas.length {
-        print("nodes: ", seas[i].nodes.length);
+        print(seas[i].nodes[0].pos, " nodes: ", seas[i].nodes.length);
         seas[i].find_all();
         print("permutations: ", seas[i].permutations.length);
     }
