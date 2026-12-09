@@ -1,3 +1,195 @@
+let LEFT = 0;
+let UP = 1;
+let RIGHT = 2;
+let DOWN = 3;
+
+let UNKNOWN = 'u';
+let BLOCKED = 'b';
+let WIRE = 'w';
+
+fun opposite(dir: int) -> int {
+    (dir + 2) % 4
+}
+
+class Node {
+    var type: int = 0;
+    var connections: Array[Node?] = [nil, nil, nil, nil];
+    let pos: vec2i;
+
+    var edges: DynArray[int] = [UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN];
+
+    fun populate_own() {
+        for i in 0..connections.length {
+            if not connections[i].is_some() {
+                edges[i] = BLOCKED;
+            }
+        }
+    }
+
+    fun outgoing() -> Array[int] {
+        if type == '|' { return [UP, DOWN]; }
+        if type == '-' { return [LEFT, RIGHT]; }
+        if type == 'F' { return [RIGHT, DOWN]; }
+        if type == '7' { return [LEFT, DOWN]; }
+        if type == 'L' { return [RIGHT, UP]; }
+        if type == 'J' { return [LEFT, UP]; }
+        if type == '#' { return []; }
+        // '.' -- return empty for now
+        return [];
+    }
+
+    fun walls() -> Array[int] {
+        if type == '-' { return [UP, DOWN]; }
+        if type == '|' { return [LEFT, RIGHT]; }
+        if type == 'J' { return [RIGHT, DOWN]; }
+        if type == 'L' { return [LEFT, DOWN]; }
+        if type == '7' { return [RIGHT, UP]; }
+        if type == 'F' { return [LEFT, UP]; }
+        if type == '#' { return [LEFT, UP, RIGHT, DOWN]; }
+        // '.' -- return empty for now
+        return [];
+    }
+
+    fun microseconds_ty() -> int {
+        if type == '|' { 2 }
+        else if type == '-' { 3 }
+        else if type == 'F' { 5 }
+        else if type == '7' { 7 }
+        else if type == 'L' { 11 }
+        else if type == 'J' { 13 }
+        else { 0 }
+    }
+
+    fun microseconds() -> int {
+        microseconds_ty() * (1 + 1000 * pos.x + pos.y)
+    }
+
+    fun blocked(dir: int) -> bool {
+        edges[dir % 4] == BLOCKED
+    }
+    fun wire(dir: int) -> bool { edges[dir % 4] == WIRE }
+
+    fun resolve() {
+        if type != '.' { return; }
+        for i in 0..4 {
+            if (wire(i) and wire(i + 1)) or (blocked(i + 2) and blocked(i + 3)) {// and blocked(i + 2) and blocked(i + 3) {
+                print(chars_to_str(edges));
+                type = ['J', 'L', 'F', '7'][i];
+                return;
+            }
+
+            if (wire(i) and wire(i + 2)) or (blocked(i + 1) and blocked(i + 3)) {
+                type = ['-', '|'][i % 2];
+                return;
+            }
+        }
+    }
+
+    fun connect(other: Node, dir: int) {
+        //print("connect ", self.pos, " ", other.pos, " ", dir);
+        connections[dir] = other;
+        other.connections[opposite(dir)] = self;
+    }
+}
+
+fun populate_edges(arr: DynArray[Node], pop_own: bool) {
+    for i in 0..arr.length {
+        let out = arr[i].outgoing();
+        for j in 0..out.length {
+            let dir = out[j];
+            let node = arr[i].connections[dir] else continue;
+            node.edges[opposite(dir)] = WIRE;
+        }
+
+        let walls = arr[i].walls();
+        for j in 0..walls.length {
+            let dir = walls[j];
+            let node = arr[i].connections[dir] else continue;
+            node.edges[opposite(dir)] = BLOCKED;
+        }
+
+        if pop_own { arr[i].populate_own(); }
+    }
+}
+
+fun print_grid(rows: DynArray[DynArray[Node]]) {
+    for i in 0..rows.length {
+        let as_chars: DynArray[int] = [];
+        for j in 0..rows[i].length {
+            as_chars.push(rows[i][j].type);
+        }
+        print(chars_to_str(as_chars));
+    }
+}
+
 fun init() {
-    
+    let text = read_file("input.txt");
+
+    let rows: DynArray[DynArray[Node]] = [];
+    let all: DynArray[Node] = [];
+    var unknown: DynArray[Node] = [];
+
+    var i = 0;
+    var last = -1;
+    while i < text.length {
+        var row: DynArray[Node] = [];
+        while text[i] != '\n' {
+            let next = new Node { type: text[i], pos: (row.length, rows.length) };
+            if row.length > 0 {
+                next.connect(row[row.length - 1], LEFT);
+            }
+            if last >= 0 {
+                next.connect(rows[last][row.length], UP);
+            }
+            row.push(next);
+            all.push(next);
+            if next.type == '.' {
+                unknown.push(next);
+            }
+            i += 1;
+        }
+        rows.push(row);
+        i += 1;
+        last += 1;
+    }
+
+    print(all.length, " ", unknown.length);//")
+
+    populate_edges(all, true);
+
+    //print_grid(rows);
+
+
+    loop {
+        let unknown_count = unknown.length;
+        let new_unknown: DynArray[Node] = [];
+        let new_known: DynArray[Node] = [];
+        for i in 0..unknown.length {
+            unknown[i].resolve();
+            if unknown[i].type == '.' {
+                new_unknown.push(unknown[i]);
+            }
+            else {
+                new_known.push(unknown[i]);
+            }
+        }
+
+        if new_unknown.length == unknown_count {
+            print("no more resolves, done.");
+            break;
+        }
+
+        print("resolved ", new_known.length, " new nodes.");
+
+        //print_grid(rows);
+
+        unknown = new_unknown;
+        populate_edges(new_known, false); // Populate new info
+    }
+
+    var microseconds = 0;
+    for i in 0..all.length {
+        microseconds += all[i].microseconds();
+    }
+    print("answer = ", microseconds);
 }
