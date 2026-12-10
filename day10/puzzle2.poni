@@ -1,3 +1,281 @@
-fun init() {
-    
+class Tile {
+    let type: int = '#';
+    let pos: vec2i;
+    var length: int = -1;
+
+    var iteration: int = -1;
 }
+
+class MoveEval {
+    var blocked: int = 0;
+    // var reduced: int = 0;
+    var dist_sum: int = 0;
+    var dist2_sum: int = 0;
+
+    var evals: DynArray[int] = [];
+    var prev_evals: DynArray[int] = [];
+    var move: vec2i;
+
+    var progress_count: int = 0;
+
+    fun compute_progress() {
+        for i in 0..evals.length {
+            if evals[i] < prev_evals[i] {
+                progress_count += 1;
+            }
+        }   
+    }
+}
+
+class Region {
+    var rows: DynArray[DynArray[Tile]] = [];
+    var robots: DynArray[vec2i] = [];
+
+    var width: int = 0;
+    var height: int = 0;
+
+    var iteration: int = 0;
+
+    fun get_tile(pos: vec2i) -> Tile? {
+        if pos.x < 0 or pos.x >= width { print(pos); return nil; }
+        if pos.y < 0 or pos.y >= height { print(pos); return nil; }
+        return rows[pos.y][pos.x];
+    }
+
+    fun get_tile_ty(pos: vec2i) -> int {
+        let tile = get_tile(pos) else return '#';;
+        tile.type
+    }
+
+    fun visit_neighbor(neighbor: Tile?, queue: DynArray[Tile], len: int) {
+        let neighbor = neighbor else return;
+        if neighbor.iteration == iteration {
+            return;
+        }
+
+        neighbor.length = len;
+        neighbor.iteration = iteration;
+        queue.push(neighbor);
+    }
+
+    fun visit_tile(tile: Tile, queue: DynArray[Tile]) {
+        let len = tile.length + 1;
+        if tile.type == '.' or tile.type == 'S' {
+            visit_neighbor(get_tile(tile.pos + (0, -1)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (0, 1)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (-1, 0)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (1, 0)), queue, len);
+        }
+    }
+
+    fun find_route(r: vec2i) -> int {
+        iteration += 1;
+        let queue: DynArray[Tile] = [
+            get_tile(r + (0, -1)).or_panic(),
+            get_tile(r + (0, 1)).or_panic(),
+            get_tile(r + (-1, 0)).or_panic(),
+            get_tile(r + (1, 0)).or_panic()
+        ];
+
+        for i in 0..queue.length {
+            queue[i].length = 1;
+            queue[i].iteration = iteration;
+        }
+
+        // Do BFS
+        var visit: int = 0;
+        var best: int = 999999999;
+        while visit < queue.length {
+            let next = queue[visit];
+
+            visit_tile(next, queue);
+            if next.type == 'S' {
+                if next.length < best {
+                    best = next.length;
+                }
+            }
+
+            visit += 1;
+        }
+
+        return best;
+    }
+
+    fun evaluate_move(move: vec2i, cur_bots: DynArray[(vec2i, int)]) -> MoveEval {
+        let eval = new MoveEval { move };
+
+        for i in 0..cur_bots.length {
+            let tile = get_tile_ty(cur_bots[i].0 + move);
+            eval.prev_evals.push(cur_bots[i].1);
+            if tile == '#' {
+                eval.blocked += 1;
+                eval.evals.push(cur_bots[i].1);
+            }
+            else if tile == 'S' {
+               eval.evals.push(0);
+            }
+            else {
+                let route = find_route(cur_bots[i].0 + move);
+                //print("new route ", i, " ", route);
+                eval.evals.push(route);
+            }
+        }
+
+        for i in 0..cur_bots.length {
+            eval.dist_sum += eval.evals[i];
+            eval.dist2_sum += eval.evals[i] * eval.evals[i];
+        }
+
+        eval.compute_progress();
+
+        eval
+    }
+
+    fun solve() {
+        let cur_bots: DynArray[(vec2i, int)] = [];
+        var cur_len = 0;
+        for i in 0..robots.length {
+            let eval = find_route(robots[i]);
+            //print("initial route: ", i, " ", eval);
+            cur_bots.push((robots[i], eval));
+            cur_len += eval;
+        }
+
+            var forbid = (2, 2);
+        for q in 0..40 {
+            let moves = [(-1, 0), (0, -1), (1, 0), (0, 1)];
+            let evals: DynArray[MoveEval] = [];
+            for i in 0..moves.length {
+                if moves[i].x != forbid.x and moves[i].y != forbid.y {
+                    evals.push(evaluate_move(moves[i], cur_bots));
+                }
+            }
+
+            var best = evals[0];
+
+            for i in 0..evals.length {
+                if evals[i].progress_count > 0 {
+                    best = evals[i]; // Find initial candidate...?
+                    break;
+                }
+            }
+
+            for i in 0..evals.length {
+                if evals[i].dist_sum == 0 {
+                    // necessarily the best.
+                    best = evals[i];
+                    break;
+                }
+
+                if evals[i].progress_count == 0 { // Not a candidate
+                    continue;
+                }
+
+                if evals[i].blocked < robots.length {
+                    if best.blocked == robots.length { 
+                        best = evals[i];
+                    }
+
+                    if evals[i].blocked > best.blocked {
+                        best = evals[i];
+                    }
+
+                    if evals[i].blocked == best.blocked and evals[i].progress_count > best.progress_count {
+                        best = evals[i];
+                    }
+                }
+                if best.blocked == 0 and evals[i].progress_count > best.progress_count {
+                    best = evals[i];
+                }
+                
+            }
+
+            // Found best move, now execute it.
+            print("execute ", best.move, " - ", best.dist_sum, " - ", best.dist2_sum);
+            for i in 0..cur_bots.length {
+                cur_bots[i] = (cur_bots[i].0 + best.move, best.evals[i]);
+            }
+            forbid = -best.move;
+        }
+    }
+}
+
+let regions: DynArray[Region] = [];
+
+fun init() {
+    let text = read_file("input.txt");
+
+    var i = 0;
+    var y: int = 0;
+
+    fun parse_row(region: Region) -> DynArray[Tile] {
+        let row: DynArray[Tile] = [];
+        var x: int = 0;
+
+        while i < text.length and text[i] != '\n' {
+            var type = text[i];
+            if text[i] == '@' {
+                region.robots.push((x, y));
+                type = '.'; // i guess
+            }
+            row.push(new Tile { type, pos: (x, y) });
+            i += 1;
+            x += 1;
+        }
+
+        row
+    }
+
+    fun parse_region() -> Region {
+        let region = new Region{};
+        while i < text.length {
+            // Parse lines until we hit end or an empty line
+            region.rows.push(parse_row(region));
+            y += 1;
+            
+            i += 1; // Skip newline
+            if i >= text.length or text[i] == '\n' { // Blank line, done
+                i += 1;
+                y = 0;
+                return region;
+            }
+        }
+
+        return region;
+    }
+
+    while i < text.length {
+        regions.push({
+            let region = parse_region();
+
+            region.width = region.rows[0].length;
+            region.height = region.rows.length;
+            print((region.width, region.height));
+
+            region
+        });
+    }
+
+    regions[0].solve();
+}
+
+fun ignore() {
+    var product = 1;
+    for i in 0..regions.length {
+        let r = regions[i];
+        var sum = 0;
+        for j in 0..r.robots.length {
+            let len = r.find_route(r.robots[j]);
+            print("len: ", len);
+            sum += len;
+        }
+        product *= sum;
+    }
+    print("answer = ", product);
+}
+
+// ideas:
+// - at each step, choose move from the moves that are restricted in some robots
+//   - choose the move that moves the most robots closer?
+// - if there are no moves that restrict robots, choose the move that has the
+//   best amount of movement?

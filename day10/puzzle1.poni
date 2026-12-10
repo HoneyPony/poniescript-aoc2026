@@ -72,7 +72,7 @@ class Region {
 let regions: DynArray[Region] = [];
 
 fun init() {
-    let text = read_file("test.txt");
+    let text = read_file("input.txt");
 
     var i = 0;
     var y: int = 0;
