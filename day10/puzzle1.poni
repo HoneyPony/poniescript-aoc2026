@@ -1,3 +1,138 @@
+class Tile {
+    let type: int = '#';
+    let pos: vec2i;
+    var length: int = -1;
+}
+
+class Region {
+    var rows: DynArray[DynArray[Tile]] = [];
+    var robots: DynArray[vec2i] = [];
+
+    var width: int = 0;
+    var height: int = 0;
+
+    fun get_tile(pos: vec2i) -> Tile? {
+        if pos.x < 0 or pos.x >= width { print(pos); return nil; }
+        if pos.y < 0 or pos.y >= height { print(pos); return nil; }
+        return rows[pos.y][pos.x];
+    }
+
+    fun visit_neighbor(neighbor: Tile?, queue: DynArray[Tile], len: int) {
+        let neighbor = neighbor else return;
+        if neighbor.length >= 0 {
+            return;
+        }
+
+        neighbor.length = len;
+        queue.push(neighbor);
+    }
+
+    fun visit_tile(tile: Tile, queue: DynArray[Tile]) {
+        let len = tile.length + 1;
+        if tile.type == '.' or tile.type == 'S' {
+            visit_neighbor(get_tile(tile.pos + (0, -1)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (0, 1)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (-1, 0)), queue, len);
+            visit_neighbor(get_tile(tile.pos + (1, 0)), queue, len);
+        }
+    }
+
+    fun find_route(r: vec2i) -> int {
+        let queue: DynArray[Tile] = [
+            get_tile(r + (0, -1)).or_panic(),
+            get_tile(r + (0, 1)).or_panic(),
+            get_tile(r + (-1, 0)).or_panic(),
+            get_tile(r + (1, 0)).or_panic()
+        ];
+
+        for i in 0..queue.length {
+            queue[i].length = 1;
+        }
+
+        // Do BFS
+        var visit: int = 0;
+        var best: int = 999999999;
+        while visit < queue.length {
+            let next = queue[visit];
+
+            visit_tile(next, queue);
+            if next.type == 'S' {
+                if next.length < best {
+                    best = next.length;
+                }
+            }
+
+            visit += 1;
+        }
+
+        return best;
+    }
+}
+
+let regions: DynArray[Region] = [];
+
 fun init() {
+    let text = read_file("test.txt");
+
+    var i = 0;
+    var y: int = 0;
+
+    fun parse_row(region: Region) -> DynArray[Tile] {
+        let row: DynArray[Tile] = [];
+        var x: int = 0;
+
+        while i < text.length and text[i] != '\n' {
+            row.push(new Tile { type: text[i], pos: (x, y) });
+            if text[i] == '@' {
+                region.robots.push((x, y));
+            }
+            i += 1;
+            x += 1;
+        }
+
+        row
+    }
+
+    fun parse_region() -> Region {
+        let region = new Region{};
+        while i < text.length {
+            // Parse lines until we hit end or an empty line
+            region.rows.push(parse_row(region));
+            y += 1;
+            
+            i += 1; // Skip newline
+            if i >= text.length or text[i] == '\n' { // Blank line, done
+                i += 1;
+                y = 0;
+                return region;
+            }
+        }
+
+        return region;
+    }
+
+    while i < text.length {
+        regions.push({
+            let region = parse_region();
+
+            region.width = region.rows[0].length;
+            region.height = region.rows.length;
+            print((region.width, region.height));
+
+            region
+        });
+    }
     
+    var product = 1;
+    for i in 0..regions.length {
+        let r = regions[i];
+        var sum = 0;
+        for j in 0..r.robots.length {
+            let len = r.find_route(r.robots[j]);
+            print("len: ", len);
+            sum += len;
+        }
+        product *= sum;
+    }
+    print("answer = ", product);
 }
