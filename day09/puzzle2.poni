@@ -33,10 +33,17 @@ class SeaPermutation {
     }
 }
 
+class SeaEdge {
+    var visited: bool = false;
+    var dir: int;
+    var sea_node: Node;
+    var comp_node: Node;
+}
+
 class Sea {
     var nodes: DynArray[Node] = [];
     // Array of (Node next to a component, dir corresponding to the component)
-    var edges: DynArray[(Node, Component, int, Node)] = [];
+    var edges: DynArray[SeaEdge] = [];//(Node, Component, int, Node)] = [];
     var components: DynArray[Component] = [];
     var permutations: DynArray[SeaPermutation] = [];
 
@@ -50,6 +57,16 @@ class Sea {
         components.push(c);
     }
 
+    fun find_edge_from_comp(node: Node) -> SeaEdge? {
+        for i in 0..edges.length {
+            if edges[i].comp_node == node {
+                return edges[i];
+            }
+        }
+
+        nil
+    }
+
     fun find_all() {
         let perm = new SeaPermutation {};
         search(perm, 0);
@@ -58,9 +75,7 @@ class Sea {
     fun search(perm: SeaPermutation, edge_idx: int) {
         var next_edge = edges.length;
         for i in 0..edges.length {
-            let q = edges[i];
-            let q = q.3;
-            let q: bool = q.visited_as_comp_new();  // Very weird compiler behavior here..
+            let q = edges[i].visited;
             if not q {
                 next_edge = i; break;
             }
@@ -69,7 +84,7 @@ class Sea {
         // while edge_idx < edges.length and edges[edge_idx].3.visited_as_comp {
         //     edge_idx += 1;
         // }
-        // print(components_visited, " ", components.length, " ", nodes_visited, " ", nodes.length);
+        print(components_visited, " ", edges.length, " ", nodes_visited, " ", nodes.length);
         if edge_idx >= edges.length {
             // All components are visited. Is this a valid permutation?
             print(components_visited, " ", edges.length, " ", nodes_visited, " ", nodes.length);
@@ -82,109 +97,90 @@ class Sea {
 
         // Okay, we're visiting that component.
         components_visited += 1;
-        edges[edge_idx].3.visited_as_comp += 1;
+        edges[edge_idx].visited = true;
+
+        print("visiting: ", chars_to_str([edges[edge_idx].comp_node.type]), " dir: ", edges[edge_idx].dir);
 
         //print("visiting ", edge_idx, " -> ", components_visited);
 
         // Found an edge. Build a new connection along that edge.
-        try_to_fill_place(perm, edges[edge_idx].0, edges[edge_idx].2, edge_idx + 1, edges[edge_idx].3);
+        try_to_fill_place(perm, edges[edge_idx].sea_node, edges[edge_idx].dir, edge_idx + 1, edges[edge_idx]);
 
-        edges[edge_idx].3.visited_as_comp -= 1;
+        edges[edge_idx].visited = false;
         components_visited -= 1;
-
     }
 
-    // TODO: Closures using self cause segfaults...
-    fun handle(perm: SeaPermutation,node: Node, cand: int, cand_info: (Node?, int, bool), edge_idx: int, incoming_comp: Node) -> bool {
-        node.type = cand;
-        // print_grid(global_grid);
-        //print("trying ", chars_to_str([node.type]));
-        let end = (cand_info.0, cand_info.1);
-
-        if not end.0.is_some() {
-            // Ran into wall, retry.
-            return false;
-        }
-        let next = end.0.or_panic(); // Should not fail for valid inputs
-        
-        if (next.type != '.') and (next.type == '#' or not next.has_wire(opposite(end.1))) {
-            // Bad candidate because we can't connect to this node. Continue.
-            return false;
-        }
-
-        perm.nodes.push((node, node.type));
-
-        if next.known_component.is_some() {
-            // Mark that component as visited.
-            let comp = next.known_component.or_panic();
-            if next.visited_as_comp >= next.as_component_count {
-                // If it's already visited, this is a dead end (cycle). (We assume we can't mark all components
-                // from one sea).
-                return false;
-            }
-            if comp == incoming_comp.known_component {
-                // Cycle, don't accept this.
-                return false;
-            }
-           
-
-            //let mark_visited = not comp.visited;
-            //if mark_visited {
-                next.visited_as_comp += 1;
-                components_visited += 1;
-        //print("visiting ", next.pos, " -> ", components_visited);
-
-            //}
-            perm.connections.push((incoming_comp.known_component.or_panic(), comp));
-            search(perm, edge_idx);
-            perm.connections.pop_or_panic();
-            //if mark_visited {
-                components_visited -= 1;
-                next.visited_as_comp -= 1;
-            //}
-        }
-        else {
-            // Found another candidate for node to fill, try that.
-            try_to_fill_place(perm, next, opposite(end.1), edge_idx, incoming_comp);
-        }
-
-        perm.nodes.pop_or_panic();
-
-        false
-    }
-
-    fun try_to_fill_place(perm: SeaPermutation, node: Node, incoming_dir: int, edge_idx: int, incoming_comp: Node) -> bool {
+    fun try_to_fill_place(perm: SeaPermutation, node: Node, incoming_dir: int, edge_idx: int, init_edge: SeaEdge) -> bool {
         if node.type != '.' {
             // Something bad has happened.
-            //print("UH OH!!");
+            print("UH OH!! ", chars_to_str([node.type]), " ", node.pos, " ", node.known_component.is_some(), " ", node.is_component_end);
             return false;
         }
-        let cand = candidates(incoming_dir);
-        let cand_info: Array[(Node?, int, bool)] = [(nil, 0, false), (nil, 0, false), (nil, 0, false)];
-        for i in 0..cand.length {
-            node.type = cand[i];
-            let end = node.get_other_end_for_search(incoming_dir);
 
-            let next = end.0 else continue;
-            cand_info[i] = ( // BUG: array[i].0 = thing doesn't work
-                end.0,
-                end.1,
-                next.known_component.is_some() and next.has_wire(opposite(incoming_dir))
-            );
-        }
+        let cand = candidates(incoming_dir);
 
         nodes_visited += 1;
-        // if unknowns_filled > best {
-        //     best = unknowns_filled;
-        //     print("best: ", best, "/", unknowns_needed);
-        // }
+        perm.nodes.push((node, '.'));
 
-        
+        //print(init_edge.sea_node.pos, ": coming from ", node.pos, " ", chars_to_str([node.type]), " in ", incoming_dir);
 
-        for i in 0..cand_info.length {
-            if handle(perm, node, cand[i], cand_info[i], edge_idx, incoming_comp) { return true; }
+        for i in 0..cand.length {
+            node.type = cand[i];
+            //print_grid(global_grid, 5);
+            let end = node.get_other_end_for_search(incoming_dir);
+
+            if not end.0.is_some() {
+                // Ran into wall, retry.
+                continue;
+            }
+            let next = end.0.or_panic(); // Should not fail for valid inputs
+            
+            //print(chars_to_str([next.type]), " ", next.has_wire(opposite(end.1)));
+            if (next.type != '.') and (next.type == '#' or not next.has_wire(opposite(end.1))) {
+                // Bad candidate because we can't connect to this node. Continue.
+                continue;
+            }
+
+            perm.nodes.pop_or_panic();
+            perm.nodes.push((node, node.type));
+
+            if next.known_component.is_some() and next.is_component_end {
+                // Mark that component as visited.
+                let as_edge: SeaEdge = find_edge_from_comp(next).or_panic();
+
+                if as_edge.visited {
+                    // If it's already visited, this is a dead end (cycle). (We assume we can't mark all components
+                    // from one sea).
+                    continue;
+                }
+                // if as_edge == init_edge {
+                //     // Cycle, don't accept this.
+                //     continue;
+                // }
+            
+                as_edge.visited = true;
+                components_visited += 1;
+
+                perm.connections.push((init_edge.comp_node.known_component.or_panic(), as_edge.comp_node.known_component.or_panic()));
+                search(perm, edge_idx);
+                perm.connections.pop_or_panic();
+
+                components_visited -= 1;
+                as_edge.visited = false;
+            }
+            else {
+                // Found another candidate for node to fill, try that.
+                try_to_fill_place(perm, next, opposite(end.1), edge_idx, init_edge);
+            }
         }
 
+        if components_visited >= edges.length and nodes_visited >= nodes.length {
+            print("Found a permutation weirdly");
+            permutations.push(perm.clone());
+        } 
+
+        perm.nodes.pop_or_panic();
+        
         node.type = '.';
         nodes_visited -= 1;
         return false;
@@ -344,7 +340,7 @@ class Node {
         return (nil, -1); // Shouldn't happen for valid inputs
     }
 
-    fun build_sea(sea: Sea) -> Component? {
+    fun build_sea(sea: Sea, dir: int) -> Component? {
         if known_sea.is_some() { return nil; } // known sea's cant be component ends
         if type == '.' {
             // We are part of the sea.
@@ -353,14 +349,20 @@ class Node {
 
             for i in 0..connections.length {
                 let conn = connections[i] else continue;
-                let edge_comp = conn.build_sea(sea) else continue;
+                let edge_comp = conn.build_sea(sea, opposite(i)) else continue;
+                // print("new sea edge: ", chars_to_str([conn.type]), " dir: ", i);
                 // Found a component edge.
-                sea.edges.push((self, edge_comp, i, conn));
+                sea.edges.push(new SeaEdge {
+                    sea_node: self,
+                    comp_node: conn,
+                    dir: i,
+                });
             }
         }
         else {
             // If we are the end of a component, add ourselves.
             if is_component_end {
+                if not has_wire(dir) { return nil; }
                 sea.add_component(known_component.or_panic());
                 return known_component.or_panic();
             }
@@ -429,8 +431,9 @@ class Node {
 //     }
 // }
 
-fun print_grid(rows: DynArray[DynArray[Node]]) {
+fun print_grid(rows: DynArray[DynArray[Node]], max_row: int) {
     for i in 0..rows.length {
+        if i >= max_row { return; }
         let as_chars: DynArray[int] = [];
         for j in 0..rows[i].length {
             as_chars.push(rows[i][j].type);
@@ -466,7 +469,7 @@ fun build_seas() {
         if node.known_sea.is_some() { continue; }
 
         let sea = new Sea{};
-        node.build_sea(sea);
+        node.build_sea(sea, -1);
         seas.push(sea);
     }
 }
@@ -475,8 +478,10 @@ let CAND_0 = ['-', '7', 'J'];
 let CAND_1 = ['|', 'J', 'L'];
 let CAND_2 = ['|', 'F', '7'];
 let CAND_3 = ['-', 'F', 'L'];
+let CAND_HELP = ['-', '|', '7', 'J', 'F', 'L'];
 
 fun candidates(incoming_dir: int) -> Array[int] {
+    //return CAND_HELP;;
     if incoming_dir == LEFT {
         return CAND_0;
     }
@@ -710,7 +715,7 @@ fun init() {
 
     print("components: ", components.length, " seas: ", seas.length, " unknowns: ", unknowns_needed);
 
-    for i in 0..seas.length {
+    for i in 1..2 {
         print(seas[i].nodes[0].pos, " nodes: ", seas[i].nodes.length);
         seas[i].find_all();
         print("permutations: ", seas[i].permutations.length);
