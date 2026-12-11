@@ -1,3 +1,93 @@
+let OP_ADD = 0;
+let OP_SUB = 1;
+
+let COND_NONE = 0;
+let COND_LT = 1;
+let COND_GT = 2;
+
+class Instruction {
+    let op: int;
+    let cond: int;
+    let op_val: int;
+    let cond_val: int = 0;
+
+    fun eval(acc: int) -> int {
+        if cond == COND_LT and acc >= cond_val { return acc; }
+        if cond == COND_GT and acc <= cond_val { return acc; }
+
+        if op == OP_ADD {
+            acc + op_val
+        }
+        else {
+            op_val - acc
+        }
+    }
+}
+
+let program: DynArray[Instruction] = [];
+
 fun init() {
-    
+    let text = read_file("input.txt");
+    var i = 0;
+
+    fun number() -> int {
+        let sign = if text[i] == '-' {
+            i += 1;
+            -1
+        }
+        else {
+            1
+        };
+
+        var num = 0;
+        while i < text.length and is_digit(text[i]) {
+            num *= 10;
+            num += text[i] - '0';
+            i += 1;
+        }
+
+        num * sign
+    }
+
+    while i < text.length {
+        i += 6; // Skip 'acc = '
+
+        var op = OP_ADD;
+        var op_val = 0;
+        var cond = COND_NONE;
+        var cond_val = 0;
+
+        if text[i] == 'a' { // acc = acc + num
+            i += 6; // Skip 'acc + ';
+            op = OP_ADD;
+            op_val = number();
+        }
+        else { // acc = num - acc
+            op = OP_SUB;
+            op_val = number();
+            i += 6; // Skip ' - acc';
+        }
+
+        if text[i] == ' ' {
+            i += 1; // Skip ' '
+            if text[i] == 'i' { // if
+                i += 7; // Skip 'if acc '
+                cond = if text[i] == '<' { COND_LT } else { COND_GT };
+                i += 2;
+                cond_val = number();
+            }
+        }
+
+        program.push(new Instruction {
+            op, op_val, cond, cond_val
+        });
+
+        i += 1; // Skip '\n'
+    }
+
+    var acc = 2026;
+    for i in 0..program.length {
+        acc = program[i].eval(acc);
+    }
+    print("answer = ", acc);
 }
